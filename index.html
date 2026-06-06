@@ -1,0 +1,1598 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>財富追蹤系統</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1a237e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="財富追蹤">
+<link rel="apple-touch-icon" href="icon.svg">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Microsoft JhengHei',Arial,sans-serif;background:#f0f2f5;color:#333;min-height:100vh}
+.header{background:linear-gradient(135deg,#1a237e,#283593);color:#fff;padding:14px 20px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;box-shadow:0 2px 10px rgba(0,0,0,.3)}
+.header h1{font-size:1.25rem;font-weight:700;letter-spacing:.5px}
+.year-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.year-select{background:rgba(255,255,255,.15);color:#fff;border:1px solid rgba(255,255,255,.4);padding:6px 12px;border-radius:6px;font-size:.9rem;cursor:pointer}
+.year-select option{background:#1a237e;color:#fff}
+.btn{padding:6px 14px;border:none;border-radius:6px;cursor:pointer;font-size:.85rem;font-family:inherit;transition:.2s;font-weight:600}
+.btn-ghost{background:rgba(255,255,255,.18);color:#fff;border:1px solid rgba(255,255,255,.35)}
+.btn-ghost:hover{background:rgba(255,255,255,.3)}
+.btn-primary{background:#1565c0;color:#fff}
+.btn-primary:hover{background:#0d47a1}
+.btn-success{background:#2e7d32;color:#fff}
+.btn-success:hover{background:#1b5e20}
+.btn-danger{background:#c62828;color:#fff}
+.btn-danger:hover{background:#b71c1c}
+.btn-sm{padding:4px 10px;font-size:.78rem}
+/* PERSON BAR */
+.person-bar{background:#162d6e;padding:7px 20px;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.person-tab{padding:5px 14px;border-radius:20px;cursor:pointer;font-size:.82rem;font-weight:600;color:rgba(255,255,255,.65);border:1px solid rgba(255,255,255,.2);transition:.2s;display:flex;align-items:center;gap:4px;user-select:none}
+.person-tab.active{background:rgba(255,255,255,.22);color:#fff;border-color:rgba(255,255,255,.45)}
+.person-tab:hover{background:rgba(255,255,255,.12);color:#fff}
+.person-add-btn{padding:5px 13px;border-radius:20px;cursor:pointer;font-size:.82rem;font-weight:600;color:rgba(255,255,255,.5);border:1px dashed rgba(255,255,255,.28);background:none;transition:.2s;font-family:inherit}
+.person-add-btn:hover{background:rgba(255,255,255,.1);color:#fff}
+.person-del-btn{background:none;border:none;cursor:pointer;color:rgba(255,255,255,.35);font-size:.8rem;line-height:1;padding:0 2px;transition:.2s}
+.person-del-btn:hover{color:#ffaaaa}
+/* RATES BAR */
+.rates-bar{background:#eef2ff;border-bottom:1px solid #c5cdf8;padding:7px 20px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.rates-label{font-size:.78rem;font-weight:700;color:#3949ab;white-space:nowrap}
+.rate-item{display:flex;align-items:center;gap:4px}
+.rate-ccy{font-size:.76rem;font-weight:700;color:#555;min-width:28px}
+.rate-input{width:72px;padding:3px 7px;border:1.5px solid #c5cdf8;border-radius:5px;font-size:.78rem;font-family:inherit;background:#fff;color:#333}
+.rate-input:focus{outline:none;border-color:#3949ab}
+/* NAV */
+.nav{background:#fff;display:flex;overflow-x:auto;border-bottom:2px solid #e0e0e0;padding:0 12px}
+.nav::-webkit-scrollbar{height:0}
+.nav-item{padding:13px 18px;cursor:pointer;white-space:nowrap;font-size:.88rem;color:#666;border-bottom:3px solid transparent;margin-bottom:-2px;transition:.2s;display:flex;align-items:center;gap:5px;user-select:none}
+.nav-item:hover{color:#1a237e;background:#f5f5f5}
+.nav-item.active{color:#1a237e;border-bottom-color:#1a237e;font-weight:700}
+/* CONTENT */
+.content{padding:18px;max-width:1400px;margin:0 auto}
+.section{display:none}
+.section.active{display:block}
+.card{background:#fff;border-radius:12px;padding:20px;box-shadow:0 2px 8px rgba(0,0,0,.08);margin-bottom:16px}
+.card-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+.card-title{font-size:1.05rem;font-weight:700;color:#1a237e}
+.sum-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px;margin-bottom:18px}
+.sum-card{background:#fff;border-radius:12px;padding:14px 16px;box-shadow:0 2px 8px rgba(0,0,0,.08);border-left:4px solid}
+.sum-card .lbl{font-size:.75rem;color:#777;margin-bottom:4px;font-weight:600}
+.sum-card .val{font-size:1.2rem;font-weight:800;line-height:1.2}
+.sum-card .sub{font-size:.72rem;color:#999;margin-top:4px;line-height:1.4}
+.sum-total{border-color:#1a237e}.sum-total .val{color:#1a237e}
+.sum-yoy{border-color:#2e7d32}
+.sum-cagr{border-color:#e65100}
+.sum-cat{border-color:#7b1fa2}
+.sum-tax{border-color:#c62828}.sum-tax .val{color:#c62828}
+.section-total{background:#f0f4ff;border-radius:8px;padding:12px 16px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center}
+.section-total .lbl{font-size:.85rem;color:#555;font-weight:600}
+.section-total .val{font-size:1.2rem;font-weight:800;color:#1a237e}
+.section-total-tax{background:#fff5f5;border-radius:8px;padding:12px 16px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center}
+.section-total-tax .lbl{font-size:.85rem;color:#555;font-weight:600}
+.section-total-tax .val{font-size:1.2rem;font-weight:800;color:#c62828}
+.sync-banner{background:#e8f0fe;border:1.5px solid #c5d2f8;border-radius:10px;padding:14px 20px;display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;gap:12px}
+.sync-banner-txt{font-weight:600;color:#1a237e;font-size:.93rem}
+.chk-row{display:flex;align-items:center;gap:10px;padding-top:22px}
+.chk-row input[type=checkbox]{width:18px;height:18px;cursor:pointer;accent-color:#1565c0;flex-shrink:0}
+.chk-row label{cursor:pointer;font-weight:600;color:#555;font-size:.85rem;margin:0}
+/* COMPARE */
+.compare-sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:18px}
+.compare-person-card{background:#fff;border-radius:12px;padding:18px 20px;box-shadow:0 2px 8px rgba(0,0,0,.08);border-top:4px solid}
+.compare-person-card .lbl{font-size:.8rem;color:#777;margin-bottom:6px}
+.compare-person-card .val{font-size:1.35rem;font-weight:800}
+.compare-person-card .sub{font-size:.77rem;color:#999;margin-top:4px}
+/* CHARTS */
+.chart-grid{display:grid;grid-template-columns:4fr 2fr;gap:16px;margin-bottom:16px}
+@media(max-width:768px){.chart-grid{grid-template-columns:1fr}}
+.chart-box{background:#fff;border-radius:12px;padding:18px;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.chart-box h3{font-size:.95rem;font-weight:700;color:#444;margin-bottom:14px}
+/* TABLE */
+.tbl-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:.88rem}
+th{background:#f5f5f5;padding:10px 12px;text-align:left;font-weight:700;color:#555;border-bottom:2px solid #e0e0e0;white-space:nowrap}
+td{padding:10px 12px;border-bottom:1px solid #f0f0f0;vertical-align:middle}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:#fafafa}
+.tr{text-align:right}
+.gp{color:#2e7d32;font-weight:700}
+.gn{color:#c62828;font-weight:700}
+.gz{color:#666}
+/* ASSET LIST */
+.asset-item{display:flex;align-items:center;padding:14px 0;border-bottom:1px solid #f0f0f0;gap:10px}
+.asset-item:last-child{border-bottom:none}
+.asset-info{flex:1;min-width:0}
+.asset-name{font-weight:700;font-size:.93rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.asset-detail{font-size:.78rem;color:#888;margin-top:3px}
+.asset-val{text-align:right;white-space:nowrap}
+.asset-amount{font-weight:800;font-size:.98rem;color:#1a237e}
+.asset-sub{font-size:.75rem;color:#888;margin-top:2px}
+.asset-actions{display:flex;gap:5px;flex-shrink:0}
+/* BADGES */
+.badge{display:inline-block;padding:2px 8px;border-radius:12px;font-size:.72rem;font-weight:700}
+.bb{background:#e3f2fd;color:#1565c0}
+.bg{background:#e8f5e9;color:#2e7d32}
+.bo{background:#fff3e0;color:#e65100}
+.bp{background:#f3e5f5;color:#6a1b9a}
+.by{background:#fffde7;color:#f57f17}
+.br{background:#fce4ec;color:#c62828}
+/* MODAL */
+.overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:1000;align-items:center;justify-content:center}
+.overlay.open{display:flex}
+.modal{background:#fff;border-radius:14px;padding:26px;width:90%;max-width:500px;max-height:92vh;overflow-y:auto}
+.modal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px}
+.modal-title{font-size:1.1rem;font-weight:700;color:#1a237e}
+.modal-close{background:none;border:none;font-size:1.5rem;cursor:pointer;color:#777;line-height:1;padding:0}
+/* FORM */
+.fg{margin-bottom:14px}
+.fl{display:block;font-size:.82rem;font-weight:700;color:#555;margin-bottom:5px}
+.fc{width:100%;padding:9px 12px;border:1.5px solid #e0e0e0;border-radius:8px;font-size:.9rem;font-family:inherit;transition:.2s}
+.fc:focus{outline:none;border-color:#1a237e}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.form-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:18px}
+.empty{text-align:center;padding:40px;color:#bbb}
+.empty-icon{font-size:2.8rem;margin-bottom:10px}
+.toast{position:fixed;bottom:20px;right:20px;background:#323232;color:#fff;padding:11px 18px;border-radius:8px;font-size:.88rem;z-index:9999;opacity:0;transform:translateY(8px);transition:.3s;pointer-events:none}
+.toast.show{opacity:1;transform:translateY(0)}
+.bk-item{display:flex;align-items:center;justify-content:space-between;padding:5px 0;border-bottom:1px solid #f0f0f0}
+.bk-item:last-child{border-bottom:none}
+.bk-left{display:flex;align-items:center;gap:6px;font-size:.82rem}
+.dot{width:9px;height:9px;border-radius:50%;flex-shrink:0}
+.bk-right{text-align:right}
+.bk-val{font-weight:700;font-size:.82rem}
+.bk-pct{font-size:.75rem;color:#888}
+select.fc option{background:#fff;color:#333}
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-thumb{background:#ccc;border-radius:3px}
+.room-badge{background:rgba(100,220,180,.2);color:#80ffcc;border:1px solid rgba(100,220,180,.4);padding:3px 10px;border-radius:12px;font-size:.75rem;font-weight:700;display:inline-flex;align-items:center;gap:5px;cursor:pointer}
+.room-badge:hover{background:rgba(100,220,180,.32)}
+.room-code-box{font-size:1.5rem;font-weight:900;letter-spacing:6px;font-family:monospace;color:#1a237e;text-align:center;background:#f0f4ff;padding:14px;border-radius:10px;margin:14px 0;cursor:pointer;transition:.15s;user-select:all}
+.room-code-box:hover{background:#dce8ff}
+.cloud-step{display:flex;align-items:flex-start;gap:8px;margin-bottom:10px;font-size:.84rem;color:#555;line-height:1.5}
+.cloud-step-num{background:#1a237e;color:#fff;width:20px;height:20px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:.7rem;font-weight:700;flex-shrink:0;margin-top:2px}
+.cloud-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.cloud-status{display:flex;align-items:center;gap:7px;font-size:.83rem;margin-bottom:14px;font-weight:600}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+    <h1>&#128176; 財富追蹤系統</h1>
+    <span id="shareModeBadge"></span>
+    <span id="cloudRoomBadge"></span>
+  </div>
+  <div class="year-bar">
+    <select id="yearSel" class="year-select" onchange="changeYear(this.value)"></select>
+    <button class="btn btn-ghost" onclick="addYear()">+ 新增年份</button>
+    <button class="btn btn-ghost" onclick="manualSync()">&#8635; 同步前一年資料</button>
+    <button class="btn btn-ghost" onclick="syncForward()">&#8594; 向後同步</button>
+    <button class="btn btn-ghost" onclick="exportData()">&#8595; 匯出</button>
+    <label class="btn btn-ghost" style="cursor:pointer">&#8593; 匯入<input type="file" accept=".json" style="display:none" onchange="importData(event)"></label>
+    <button class="btn btn-ghost" onclick="openCloudModal()">&#9729; 房間共享</button>
+    <button class="btn btn-ghost" style="color:#ffb3b3;border-color:rgba(255,150,150,.4)" onclick="deleteYear()">&#10005; 刪除年份</button>
+  </div>
+</div>
+
+<div id="personBar" class="person-bar"></div>
+
+<div id="ratesBar" class="rates-bar"></div>
+
+<div class="nav">
+  <div class="nav-item active" data-sec="dashboard" onclick="showSec('dashboard')">&#128202; 總覽</div>
+  <div class="nav-item" data-sec="banks" onclick="showSec('banks')">&#127981; 銀行＆定存</div>
+  <div class="nav-item" data-sec="insurance" onclick="showSec('insurance')">&#128737; 保單</div>
+  <div class="nav-item" data-sec="stocks" onclick="showSec('stocks')">&#128200; 股票</div>
+  <div class="nav-item" data-sec="realestate" onclick="showSec('realestate')">&#127968; 房產</div>
+  <div class="nav-item" data-sec="crypto" onclick="showSec('crypto')">&#8383; 虛擬貨幣</div>
+  <div class="nav-item" data-sec="taxes" onclick="showSec('taxes')">&#128181; 稅費</div>
+  <div class="nav-item" data-sec="creditcards" onclick="showSec('creditcards')">&#128179; 信用卡未結清</div>
+  <div class="nav-item" data-sec="debts" onclick="showSec('debts')">&#128201; 負債</div>
+  <div class="nav-item" data-sec="expenses" onclick="showSec('expenses')">&#128176; 重要花費／借款</div>
+  <div class="nav-item" data-sec="compare" onclick="showSec('compare')">&#128101; 成員比較</div>
+</div>
+
+<div class="content">
+
+  <div id="sec-dashboard" class="section active">
+    <div id="syncBanner"></div>
+    <div id="dashSum" class="sum-grid"></div>
+    <div class="chart-grid">
+      <div class="chart-box"><h3>&#128200; 歷年總資產走勢</h3><canvas id="chartLine" height="200"></canvas></div>
+      <div class="chart-box">
+        <h3>&#127374; 資產配置（<span id="pieYear"></span> 年）</h3>
+        <canvas id="chartPie" height="170"></canvas>
+        <div id="breakdown" style="margin-top:10px"></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header"><div class="card-title">&#128197; 歷年資產成長表</div></div>
+      <div class="tbl-wrap"><table id="growthTable"></table></div>
+    </div>
+  </div>
+
+  <div id="sec-banks" class="section">
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">&#127981; 銀行＆定存（<span class="cur-year-lbl"></span> 年）</div>
+        <button class="btn btn-success" onclick="openAdd('banks')">+ 新增帳戶</button>
+      </div>
+      <div class="section-total"><span class="lbl">本年銀行＆定存合計（台幣）</span><span class="val" id="tot-banks">–</span></div>
+      <div id="list-banks"></div>
+    </div>
+  </div>
+
+  <div id="sec-insurance" class="section">
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">&#128737; 保單（<span class="cur-year-lbl"></span> 年）</div>
+        <button class="btn btn-success" onclick="openAdd('insurance')">+ 新增保單</button>
+      </div>
+      <div class="section-total"><span class="lbl">本年保單現金價值合計</span><span class="val" id="tot-insurance">–</span></div>
+      <div id="list-insurance"></div>
+    </div>
+  </div>
+
+  <div id="sec-stocks" class="section">
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">&#128200; 股票（<span class="cur-year-lbl"></span> 年）</div>
+        <button class="btn btn-success" onclick="openAdd('stocks')">+ 新增帳戶</button>
+      </div>
+      <div class="section-total"><span class="lbl">本年股票合計（台幣）</span><span class="val" id="tot-stocks">–</span></div>
+      <div id="list-stocks"></div>
+    </div>
+  </div>
+
+  <div id="sec-realestate" class="section">
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">&#127968; 房產（<span class="cur-year-lbl"></span> 年）</div>
+        <button class="btn btn-success" onclick="openAdd('realestate')">+ 新增房產</button>
+      </div>
+      <div class="section-total"><span class="lbl">本年房產淨值合計（現值－貸款）</span><span class="val" id="tot-realestate">–</span></div>
+      <div id="list-realestate"></div>
+    </div>
+  </div>
+
+  <div id="sec-crypto" class="section">
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">&#8383; 虛擬貨幣（<span class="cur-year-lbl"></span> 年）</div>
+        <button class="btn btn-success" onclick="openAdd('crypto')">+ 新增平台</button>
+      </div>
+      <div class="section-total"><span class="lbl">本年虛擬貨幣市值合計（台幣）</span><span class="val" id="tot-crypto">–</span></div>
+      <div id="list-crypto"></div>
+    </div>
+  </div>
+
+  <div id="sec-taxes" class="section">
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">&#128181; 稅費支出（<span class="cur-year-lbl"></span> 年）</div>
+        <button class="btn btn-danger" onclick="openAdd('taxes')">+ 新增稅費</button>
+      </div>
+      <div class="section-total-tax"><span class="lbl">本年稅費合計</span><span class="val" id="tot-taxes">–</span></div>
+      <div id="list-taxes"></div>
+    </div>
+  </div>
+
+  <div id="sec-creditcards" class="section">
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">&#128179; 信用卡未結清帳款（<span class="cur-year-lbl"></span> 年）</div>
+        <button class="btn btn-danger" onclick="openAdd('creditcards')">+ 新增</button>
+      </div>
+      <div class="section-total-tax"><span class="lbl">本年未結清合計（已從淨資產扣除）</span><span class="val" id="tot-creditcards">–</span></div>
+      <div id="list-creditcards"></div>
+    </div>
+  </div>
+
+  <div id="sec-debts" class="section">
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">&#128201; 負債（<span class="cur-year-lbl"></span> 年）</div>
+        <button class="btn btn-danger" onclick="openAdd('debts')">+ 新增負債</button>
+      </div>
+      <div class="section-total-tax"><span class="lbl">本年負債合計（已從淨資產扣除）</span><span class="val" id="tot-debts">–</span></div>
+      <div id="list-debts"></div>
+    </div>
+  </div>
+
+  <div id="sec-expenses" class="section">
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">&#128176; 重要花費／借款（<span class="cur-year-lbl"></span> 年）</div>
+        <button class="btn btn-danger" onclick="openAdd('expenses')">+ 新增花費</button>
+      </div>
+      <div class="section-total-tax"><span class="lbl">本年重要花費／借款合計</span><span class="val" id="tot-expenses" style="color:#e65100">–</span></div>
+      <div id="list-expenses"></div>
+    </div>
+  </div>
+
+  <div id="sec-compare" class="section">
+    <div id="compareContent"></div>
+  </div>
+
+</div>
+
+<div class="overlay" id="overlay" onclick="overlayClick(event)">
+  <div class="modal">
+    <div class="modal-head">
+      <span class="modal-title" id="modalTitle">新增</span>
+      <button class="modal-close" onclick="closeModal()">&#10005;</button>
+    </div>
+    <div id="modalBody"></div>
+  </div>
+</div>
+
+<div id="cloudOverlay" class="overlay" onclick="if(event.target===this)closeCloudModal()">
+  <div class="modal" style="max-width:420px">
+    <div class="modal-head">
+      <span class="modal-title">&#9729; 房間共享</span>
+      <button class="modal-close" onclick="closeCloudModal()">&#10005;</button>
+    </div>
+    <div id="cloudModalBody"></div>
+  </div>
+</div>
+
+<div id="fbConfigOverlay" class="overlay" onclick="if(event.target===this)closeFbConfigModal()">
+  <div class="modal" style="max-width:520px">
+    <div class="modal-head">
+      <span class="modal-title">&#9881; 設定 Firebase 雲端</span>
+      <button class="modal-close" onclick="closeFbConfigModal()">&#10005;</button>
+    </div>
+    <div>
+      <p style="font-size:.84rem;color:#555;margin-bottom:14px">只需設定一次，之後可建立或加入房間與他人共享資料。</p>
+      <div class="cloud-step"><span class="cloud-step-num">1</span><span>到 <a href="https://console.firebase.google.com" target="_blank" style="color:#1565c0;font-weight:600">Firebase Console</a> 建立新專案（免費，不需信用卡）</span></div>
+      <div class="cloud-step"><span class="cloud-step-num">2</span><span>進入「Realtime Database」→「建立資料庫」→ 選「以測試模式啟動」；然後點「規則」頁籤，貼入以下內容並發布：</span></div>
+      <pre style="background:#f5f5f5;border-radius:6px;padding:10px;font-size:.73rem;margin:2px 0 12px;overflow-x:auto;color:#333">{"rules":{".read":false,".write":false,"rooms":{"$c":{".read":true,".write":true}}}}</pre>
+      <div class="cloud-step"><span class="cloud-step-num">3</span><span>「專案設定 ⚙」→「一般」→ 向下捲到「你的應用程式」→「新增應用程式（&lt;/&gt; 網頁）」→ 複製 <strong>firebaseConfig</strong> 的 JSON 物件貼到下方</span></div>
+      <div class="fg">
+        <label class="fl">Firebase 設定 JSON</label>
+        <textarea id="fbConfigInput" class="fc" rows="7" style="font-family:monospace;font-size:.8rem" placeholder='{"apiKey":"AIza...","authDomain":"xxx.firebaseapp.com","databaseURL":"https://xxx-default-rtdb.firebaseio.com","projectId":"xxx","storageBucket":"xxx.appspot.com","messagingSenderId":"123","appId":"1:123:web:abc"}'></textarea>
+      </div>
+      <div class="form-actions">
+        <button class="btn" style="background:#f0f0f0;color:#333" onclick="closeFbConfigModal()">取消</button>
+        <button class="btn btn-primary" onclick="saveFbConfigFromModal()">儲存並連線</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+// ── STORE KEY (uid-namespaced for sharing) ──
+const _uid = (()=>{ try{ const p=new URLSearchParams(window.location.search).get('uid')||''; return /^[a-z0-9]{4,16}$/.test(p)?p:''; }catch(e){return '';} })();
+const STORE_KEY = _uid ? `wt_v2_${_uid}` : 'wt_v2';
+const IS_SHARED = !!_uid;
+
+// ── CONSTANTS ──
+const CAT_COLORS = { banks:'#1976d2', insurance:'#7b1fa2', stocks:'#388e3c', realestate:'#e64a19', crypto:'#f9a825' };
+const CAT_NAMES  = { banks:'銀行＆定存', insurance:'保單', stocks:'股票', realestate:'房產', crypto:'虛擬貨幣', taxes:'稅費' };
+const ASSET_CATS = ['banks','insurance','stocks','realestate','crypto'];
+const PERSON_COLORS = ['#1a237e','#b71c1c','#1b5e20','#e65100','#4a148c','#006064','#37474f','#880e4f'];
+const CURRENCIES = ['TWD','USD','EUR','JPY','GBP','AUD','CAD','HKD','CNY','SGD'];
+const FX_CURRENCIES = ['USD','CNY'];
+const CREDIT_BANKS = ['台新銀行','國泰世華','富邦銀行','中國信託','玉山銀行','聯邦銀行','永豐銀行','遠東銀行','第一銀行','華南銀行','其他'];
+const EXPENSE_TYPES = ['大額消費','借出款項','醫療費用','裝潢整修','旅遊費用','教育學費','購車費用','其他'];
+const DEBT_TYPES    = ['信貸','房貸','車貸','學貸','其他'];
+const INS_TYPES  = ['壽險','醫療險','儲蓄險','投資型','年金險','意外險'];
+const TAX_TYPES  = ['綜合所得稅','房屋稅','地價稅','汽車燃料稅','健保補充保費','證券交易稅','遺產稅','贈與稅','其他'];
+const MARKETS    = ['台股','美股','港股','其他'];
+const ACC_TYPES  = ['活儲','薪轉帳戶','定存','外幣定存','綜合存款'];
+
+// ── STATE ──
+let db = { people:[], activePerson:null };
+let curYear = String(new Date().getFullYear());
+let curSec  = 'dashboard';
+let editId  = null;
+let editCat = null;
+let charts  = {};
+let cagrBaseYear = null;
+
+// ── CLOUD / ROOM ──
+let cloudState = { mode:'local', roomCode:null, ref:null };
+let _fbReady = false;
+let _syncing = false;
+let _pollTimer = null;
+let _lastCloudHash = null;
+
+const DEFAULT_FB_CONFIG = {
+  apiKey:"AIzaSyBCyEdmYX8o3nPU5ZTHbm6tBR875Myd684",
+  authDomain:"wealthtracker-b8c01.firebaseapp.com",
+  databaseURL:"https://wealthtracker-b8c01-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId:"wealthtracker-b8c01",
+  storageBucket:"wealthtracker-b8c01.firebasestorage.app",
+  messagingSenderId:"273828542239",
+  appId:"1:273828542239:web:d01075f762711c1c37a22a"
+};
+
+function getFbConfig(){ try{return JSON.parse(localStorage.getItem('wt_fb_config')||'null')||DEFAULT_FB_CONFIG;}catch(e){return DEFAULT_FB_CONFIG;} }
+
+function tryInitFirebase(){
+  if(_fbReady) return true;
+  if(typeof firebase==='undefined') return false;
+  const cfg=getFbConfig(); if(!cfg) return false;
+  try{
+    if(!firebase.apps.length) firebase.initializeApp(cfg);
+    _fbReady=true; return true;
+  }catch(e){ console.error('Firebase init:',e); return false; }
+}
+
+function genRoomCode(){
+  const ch='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  return Array.from({length:6},()=>ch[Math.floor(Math.random()*ch.length)]).join('');
+}
+
+function cloudSave(){
+  if(_syncing||cloudState.mode!=='room'||!cloudState.roomCode||!_fbReady) return;
+  // Strip activePerson before syncing — each user keeps their own locally
+  const payload={people:db.people};
+  _lastCloudHash=JSON.stringify(db);
+  firebase.database().ref('rooms/'+cloudState.roomCode+'/db').set(payload)
+    .catch(e=>{ console.error('cloudSave:',e); showToast('雲端同步失敗，請檢查網路'); });
+}
+
+function applyCloudData(data){
+  const h=JSON.stringify(data);
+  if(h===_lastCloudHash) return;
+  _lastCloudHash=h;
+  _syncing=true;
+  const myAP=db.activePerson;
+  // Support payload that only contains {people:[...]}
+  if(data.people) db.people=data.people;
+  else db=data;
+  // Keep local activePerson if that person still exists in synced data
+  if(myAP && db.people && db.people.find(p=>p.id===myAP)) db.activePerson=myAP;
+  else if(db.people && db.people.length) db.activePerson=db.people[0].id;
+  localStorage.setItem(STORE_KEY,JSON.stringify(db));
+  _syncing=false;
+  renderAll(); renderPersonBar(); renderRatesBar(); updateYearSel();
+}
+
+function startPoll(code){
+  if(_pollTimer) clearInterval(_pollTimer);
+  _pollTimer=setInterval(()=>{
+    if(cloudState.mode!=='room'||!_fbReady){ clearInterval(_pollTimer); return; }
+    firebase.database().ref('rooms/'+code+'/db').once('value')
+      .then(snap=>{ const d=snap.val(); if(d) applyCloudData(d); })
+      .catch(()=>{});
+  },5000);
+}
+
+function startRoomListener(code){
+  if(cloudState.ref){ cloudState.ref.off(); cloudState.ref=null; }
+  const ref=firebase.database().ref('rooms/'+code+'/db');
+  cloudState.ref=ref;
+  ref.on('value',snap=>{
+    if(_syncing) return;
+    const data=snap.val(); if(!data) return;
+    applyCloudData(data);
+  },err=>{ console.error(err); });
+  startPoll(code);
+}
+
+function createRoom(){
+  if(!tryInitFirebase()){ closeCloudModal(); openFbConfigModal(); return; }
+  const code=genRoomCode();
+  firebase.database().ref('rooms/'+code+'/db').set(db)
+    .then(()=>{
+      cloudState.mode='room'; cloudState.roomCode=code;
+      startRoomListener(code);
+      localStorage.setItem('wt_active_room',code);
+      renderCloudBadge(); renderCloudModal();
+      showToast('房間已建立：'+code);
+    }).catch(e=>showToast('建立失敗：'+e.message));
+}
+
+function joinRoom(){
+  const input=document.getElementById('roomCodeInput');
+  const code=((input?input.value:'')).toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6);
+  if(code.length!==6){ showToast('請輸入正確的6碼房間碼'); return; }
+  if(!tryInitFirebase()){ closeCloudModal(); openFbConfigModal(); return; }
+  firebase.database().ref('rooms/'+code+'/db').once('value')
+    .then(snap=>{
+      const data=snap.val();
+      if(!data){ showToast('找不到此房間碼，請確認'); return; }
+      if(!confirm('加入房間 '+code+'？\n目前本機資料將被房間資料取代。')) return;
+      _syncing=true; db=data; localStorage.setItem(STORE_KEY,JSON.stringify(db)); _syncing=false;
+      cloudState.mode='room'; cloudState.roomCode=code;
+      startRoomListener(code);
+      localStorage.setItem('wt_active_room',code);
+      renderAll(); renderPersonBar(); renderRatesBar(); updateYearSel();
+      renderCloudBadge(); renderCloudModal();
+      showToast('已加入房間：'+code);
+    }).catch(e=>showToast('加入失敗：'+e.message));
+}
+
+function leaveRoom(){
+  if(!confirm('確定離開房間？\n（資料會保留在本機）')) return;
+  if(cloudState.ref){ cloudState.ref.off(); cloudState.ref=null; }
+  if(_pollTimer){ clearInterval(_pollTimer); _pollTimer=null; }
+  cloudState.mode='local'; cloudState.roomCode=null;
+  _lastCloudHash=null;
+  localStorage.removeItem('wt_active_room');
+  renderCloudBadge(); renderCloudModal();
+  showToast('已離開房間');
+}
+
+function copyRoomCode(){
+  const code=cloudState.roomCode; if(!code) return;
+  if(navigator.clipboard) navigator.clipboard.writeText(code).then(()=>showToast('房間碼已複製：'+code));
+  else prompt('複製此房間碼：',code);
+}
+
+function renderCloudBadge(){
+  const el=document.getElementById('cloudRoomBadge'); if(!el) return;
+  el.innerHTML=cloudState.mode==='room'
+    ?`<span class="room-badge" onclick="openCloudModal()" title="點擊管理房間">&#9729; 房間：${cloudState.roomCode}</span>`
+    :'';
+}
+
+function openCloudModal(){
+  document.getElementById('cloudOverlay').classList.add('open');
+  renderCloudModal();
+}
+function closeCloudModal(){ document.getElementById('cloudOverlay').classList.remove('open'); }
+
+function renderCloudModal(){
+  const body=document.getElementById('cloudModalBody'); if(!body) return;
+  const hasCfg=!!getFbConfig();
+  if(cloudState.mode==='room'){
+    body.innerHTML=`
+      <div class="cloud-status"><span class="cloud-dot" style="background:#4caf50"></span><span style="color:#2e7d32">已連線至房間</span></div>
+      <p style="font-size:.84rem;color:#777;margin-bottom:2px">你的房間碼（點擊複製）：</p>
+      <div class="room-code-box" onclick="copyRoomCode()">${cloudState.roomCode}</div>
+      <p style="font-size:.8rem;color:#aaa;text-align:center;margin-bottom:20px">把這6碼分享給對方，對方加入後可雙向即時同步</p>
+      <div class="form-actions" style="justify-content:center">
+        <button class="btn btn-primary" onclick="copyRoomCode()">&#128203; 複製房間碼</button>
+        <button class="btn btn-danger" onclick="leaveRoom()">離開房間</button>
+      </div>`;
+  } else {
+    body.innerHTML=`
+      <div class="cloud-status"><span class="cloud-dot" style="background:#bbb"></span><span style="color:#888">本機模式（資料只在自己的瀏覽器）</span></div>
+      <p style="font-size:.9rem;font-weight:700;color:#333;margin-bottom:6px">建立新房間</p>
+      <p style="font-size:.82rem;color:#777;margin-bottom:12px">把目前資料上傳到雲端，產生6碼房間碼，分享給對方一起編輯。</p>
+      <button class="btn btn-success" onclick="createRoom()" style="width:100%;margin-bottom:18px;padding:10px">&#127968; 建立新房間</button>
+      <hr style="border:none;border-top:1px solid #eee;margin:0 0 16px">
+      <p style="font-size:.9rem;font-weight:700;color:#333;margin-bottom:8px">加入現有房間</p>
+      <div style="display:flex;gap:8px">
+        <input id="roomCodeInput" class="fc" style="text-transform:uppercase;letter-spacing:3px;font-size:1rem;font-weight:700;text-align:center;flex:1" maxlength="6" placeholder="6碼房間碼" onkeydown="if(event.key==='Enter')joinRoom()">
+        <button class="btn btn-primary" onclick="joinRoom()" style="white-space:nowrap">加入</button>
+      </div>
+      <p style="font-size:.76rem;color:#bbb;margin-top:6px">加入後，房間資料會取代目前本機資料。</p>`;
+  }
+}
+
+function openFbConfigModal(){
+  const cfg=getFbConfig();
+  const ta=document.getElementById('fbConfigInput');
+  if(cfg&&ta) ta.value=JSON.stringify(cfg,null,2);
+  document.getElementById('fbConfigOverlay').classList.add('open');
+}
+function closeFbConfigModal(){ document.getElementById('fbConfigOverlay').classList.remove('open'); }
+
+function saveFbConfigFromModal(){
+  const raw=(document.getElementById('fbConfigInput').value||'').trim();
+  let cfg; try{ cfg=JSON.parse(raw); }catch(e){ showToast('JSON 格式錯誤，請重新貼上'); return; }
+  if(!cfg.apiKey||!cfg.databaseURL){ showToast('缺少 apiKey 或 databaseURL 欄位'); return; }
+  localStorage.setItem('wt_fb_config',JSON.stringify(cfg));
+  _fbReady=false;
+  if(tryInitFirebase()){ closeFbConfigModal(); openCloudModal(); showToast('Firebase 設定完成！'); }
+  else showToast('初始化失敗，請確認設定內容');
+}
+
+// ── PERSON HELPERS ──
+function snapshots(){ const p=db.people.find(p=>p.id===db.activePerson); return p?p.snapshots:{}; }
+function personColor(i){ return PERSON_COLORS[i%PERSON_COLORS.length]; }
+
+// ── RATE HELPERS ──
+// Returns the centralized rate for a currency from a given snapshot's rates map.
+// Falls back to legacy per-item rate (itemRate) if snap has none set, then 1.
+function snapRate(snap, currency, itemRate){
+  if(!currency||currency==='TWD') return 1;
+  if(snap&&snap.rates&&+snap.rates[currency]) return +snap.rates[currency];
+  if(+itemRate>0) return +itemRate;
+  return 1;
+}
+
+// Rate lookup for curYear (used in display / form context)
+function getRate(currency){ return snapRate(getSnap(curYear), currency); }
+
+// Convert amount in given currency to TWD using snapshot's rates
+function toTWD(amount, currency, snap, itemRate){
+  return (+amount||0) * snapRate(snap, currency, itemRate);
+}
+
+// ── INIT ──
+function init(){
+  const raw = localStorage.getItem(STORE_KEY);
+  if(raw){ try{ db=JSON.parse(raw); }catch(e){} }
+
+  // Migrate old single-snapshot format
+  if(db.snapshots&&!db.people){
+    const id=genId(); db={people:[{id,name:'我',snapshots:db.snapshots}],activePerson:id};
+  }
+  if(!db.people||!db.people.length){ const id=genId(); db.people=[{id,name:'我',snapshots:{}}]; db.activePerson=id; }
+  if(!db.activePerson||!db.people.find(p=>p.id===db.activePerson)) db.activePerson=db.people[0].id;
+
+  db.people.forEach(p=>{
+    if(!p.snapshots) p.snapshots={};
+    Object.keys(p.snapshots).forEach(y=>{
+      const s=p.snapshots[y];
+      if(!s.banks) s.banks=[];
+      if(!s.insurance) s.insurance=[];
+      if(!s.stocks) s.stocks=[];
+      if(!s.realestate) s.realestate=[];
+      if(!s.crypto) s.crypto=[];
+      if(!s.taxes) s.taxes=[];
+      if(!s.creditcards) s.creditcards=[];
+      if(!s.expenses) s.expenses=[];
+      if(!s.rates) s.rates={};
+
+      // deposits[] → banks[]
+      if(s.deposits&&s.deposits.length){
+        s.deposits.forEach(d=>s.banks.push({
+          id:genId(), bank:d.bank||d.name, acc_type:'定存',
+          currency:d.currency||'TWD', balance:d.amount,
+          interest_rate:d.interest_rate||'', maturity:d.maturity||'',
+          note:[d.name!==d.bank?d.name:'',d.note||''].filter(Boolean).join(' · ')||''
+        }));
+        s.deposits=[];
+      }
+      // stocks: old individual share format → total market value
+      s.stocks=s.stocks.map(st=>{
+        if(st.shares!==undefined){ const mkt=(+st.shares||0)*(+st.current_price||0); return {id:st.id||genId(),broker:st.broker||st.name||st.symbol||'',market:'台股',currency:'TWD',stock_value:String(mkt),cash_value:'0',note:[st.symbol,st.name,st.note].filter(Boolean).join(' ')}; }
+        if(st.value!==undefined&&st.stock_value===undefined){ const {value,...rest}=st; return {...rest,stock_value:value,cash_value:'0'}; }
+        return st;
+      });
+      // crypto: old per-coin format → total market value
+      s.crypto=s.crypto.map(c=>{
+        if(c.price_twd!==undefined||c.amount!==undefined){ return {id:c.id||genId(),platform:c.platform||'',currency:'TWD',value:String((+c.amount||0)*(+c.price_twd||0)),note:c.symbol||''}; }
+        return c;
+      });
+    });
+    // Only pre-populate 2018-2026 for brand-new persons with zero snapshots
+    if(Object.keys(p.snapshots).length===0){
+      for(let y=2018;y<=2026;y++) p.snapshots[String(y)]=emptySnap();
+    }
+  });
+
+  // If curYear was deleted, switch to the most recent existing year (don't recreate)
+  const snaps=snapshots();
+  const existingYears=Object.keys(snaps).sort((a,b)=>+b-+a);
+  if(!snaps[curYear]){
+    if(existingYears.length>0) curYear=existingYears[0];
+    else { snaps[curYear]=emptySnap(); }
+  }
+  save();
+  renderShareBadge();
+  // Auto-reconnect to last room if Firebase config is available
+  const _lastRoom=localStorage.getItem('wt_active_room');
+  if(_lastRoom&&tryInitFirebase()){
+    cloudState.mode='room'; cloudState.roomCode=_lastRoom;
+    startRoomListener(_lastRoom);
+  }
+  renderCloudBadge();
+  renderPersonBar();
+  renderRatesBar();
+  updateYearSel();
+  renderAll();
+}
+
+function emptySnap(){ return {banks:[],insurance:[],stocks:[],realestate:[],crypto:[],taxes:[],creditcards:[],expenses:[],debts:[],rates:{},entry_date:''}; }
+
+function getSnap(y){
+  const snaps=snapshots();
+  if(!snaps[y]) snaps[y]=emptySnap();
+  const s=snaps[y];
+  ['banks','insurance','stocks','realestate','crypto','taxes','creditcards','expenses','debts'].forEach(k=>{if(!s[k])s[k]=[];});
+  if(!s.rates) s.rates={};
+  return s;
+}
+
+function save(){ localStorage.setItem(STORE_KEY,JSON.stringify(db)); cloudSave(); }
+
+// ── SHARE LINK ──
+function renderShareBadge(){
+  const el=document.getElementById('shareModeBadge');
+  if(!el) return;
+  if(IS_SHARED){
+    el.innerHTML=`<span style="background:rgba(255,193,7,.25);color:#ffe082;border:1px solid rgba(255,193,7,.4);padding:3px 10px;border-radius:12px;font-size:.75rem;font-weight:700">&#128101; 訪客模式 (${_uid})</span>`;
+  } else {
+    el.innerHTML='';
+  }
+}
+
+function generateShareLink(){
+  const uid=Math.random().toString(36).substr(2,8);
+  const base=window.location.href.split('?')[0].split('#')[0];
+  const url=base+'?uid='+uid;
+  if(navigator.clipboard){
+    navigator.clipboard.writeText(url).then(()=>showToast('分享連結已複製！別人開啟後資料完全獨立')).catch(()=>_showUrlPrompt(url));
+  } else { _showUrlPrompt(url); }
+}
+function _showUrlPrompt(url){ prompt('複製此連結分享給他人（各自資料獨立）：',url); }
+
+// ── CREDIT CARD ──
+function calcCreditTotal(snap){ return (!snap||!snap.creditcards)?0:snap.creditcards.reduce((s,c)=>s+(+c.amount||0),0); }
+function calcExpenseTotal(snap){ return (!snap||!snap.expenses)?0:snap.expenses.reduce((s,e)=>s+(+e.amount||0),0); }
+function calcLoanTotal(snap){ return (!snap||!snap.expenses)?0:snap.expenses.filter(e=>e.expense_type==='借出款項').reduce((s,e)=>s+(+e.amount||0),0); }
+
+// ── RATES BAR ──
+function renderRatesBar(){
+  const snap=getSnap(curYear);
+  const rates=snap.rates;
+  const inputs=FX_CURRENCIES.map(c=>
+    `<div class="rate-item"><span class="rate-ccy">${c}</span><input class="rate-input" id="rate_${c}" type="number" value="${rates[c]||''}" min="0" step="0.0001" placeholder="–" onkeydown="if(event.key==='Enter')saveRates()"></div>`
+  ).join('');
+  document.getElementById('ratesBar').innerHTML=
+    `<span class="rates-label">&#128178; ${curYear} 年匯率（→台幣）</span>${inputs}`+
+    `<div class="rate-item" style="border-left:1px solid #d0d5f0;padding-left:10px;margin-left:4px"><span class="rate-ccy" style="min-width:52px;font-size:.72rem;color:#666">資料日期</span><input class="rate-input" id="rate_entry_date" type="date" value="${snap.entry_date||''}" style="width:130px" onkeydown="if(event.key==='Enter')saveRates()"></div>`+
+    `<button class="btn btn-primary btn-sm" onclick="saveRates()">儲存</button>`;
+}
+
+function saveRates(){
+  const snap=getSnap(curYear);
+  FX_CURRENCIES.forEach(c=>{
+    const el=document.getElementById('rate_'+c);
+    if(el&&+el.value>0) snap.rates[c]=+el.value; else delete snap.rates[c];
+  });
+  const de=document.getElementById('rate_entry_date');
+  if(de) snap.entry_date=de.value||'';
+  save(); renderAll();
+  showToast(`${curYear} 年資料已儲存`);
+}
+
+// ── PERSON MANAGEMENT ──
+function renderPersonBar(){
+  const canDel=db.people.length>1;
+  document.getElementById('personBar').innerHTML=
+    db.people.map((p,i)=>{
+      const dot=`<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${personColor(i)};flex-shrink:0"></span>`;
+      const del=canDel?`<button class="person-del-btn" onclick="deletePerson(event,'${p.id}')">&#10005;</button>`:'';
+      return `<div class="person-tab${p.id===db.activePerson?' active':''}" onclick="switchPerson('${p.id}')">${dot} ${esc(p.name)}${del}</div>`;
+    }).join('')+`<button class="person-add-btn" onclick="addPerson()">+ 新增成員</button>`;
+}
+
+function addPerson(){
+  const name=prompt('新成員姓名：'); if(!name||!name.trim()) return;
+  const id=genId(), snaps={};
+  for(let y=2018;y<=2026;y++) snaps[String(y)]=emptySnap();
+  db.people.push({id,name:name.trim(),snapshots:snaps});
+  db.activePerson=id; save(); renderPersonBar(); renderRatesBar(); updateYearSel(); renderAll();
+  showToast(`已新增成員：${name.trim()}`);
+}
+
+function switchPerson(id){
+  if(db.activePerson===id) return;
+  db.activePerson=id; save(); renderPersonBar(); renderRatesBar(); updateYearSel(); renderAll();
+}
+
+function deletePerson(e,id){
+  e.stopPropagation();
+  const p=db.people.find(x=>x.id===id); if(!p) return;
+  if(!confirm(`確定刪除「${p.name}」的所有資料？（不可復原）`)) return;
+  db.people=db.people.filter(x=>x.id!==id);
+  if(db.activePerson===id) db.activePerson=db.people[0].id;
+  save(); renderPersonBar(); renderRatesBar(); updateYearSel(); renderAll();
+  showToast(`已刪除成員：${p.name}`);
+}
+
+// ── YEAR MANAGEMENT ──
+function updateYearSel(){
+  const sel=document.getElementById('yearSel'), snaps=snapshots();
+  const years=Object.keys(snaps).sort((a,b)=>b-a);
+  if(!years.length){snaps[curYear]=emptySnap();years.push(curYear);}
+  if(!snaps[curYear]) curYear=years[0];
+  sel.innerHTML=years.map(y=>`<option value="${y}"${y===curYear?' selected':''}>${y} 年</option>`).join('');
+}
+
+function changeYear(y){ curYear=y; renderRatesBar(); renderAll(); }
+
+function addYear(){
+  const y=prompt('輸入年份：',String(new Date().getFullYear())); if(!y) return;
+  const yr=y.trim();
+  if(!/^\d{4}$/.test(yr)||+yr<1990||+yr>2100){showToast('年份無效');return;}
+  const snaps=snapshots(), isNew=!snaps[yr];
+  if(isNew) snaps[yr]=emptySnap();
+  curYear=yr;
+  const result=isNew?syncFromPrevYear(yr):null;
+  save(); renderRatesBar(); updateYearSel(); renderAll();
+  if(result&&result.count>0) showToast(`已建立 ${yr} 年，並從 ${result.prevYear} 年同步 ${result.count} 筆`);
+  else showToast(isNew?`已建立 ${yr} 年`:`切換至 ${yr} 年`);
+}
+
+// ── CALCULATIONS ──
+// calcCatTotal uses snap's own rates for accurate historical calculations
+function calcCatTotal(snap, cat){
+  if(!snap||!snap[cat]) return 0;
+  const R=(currency,itemRate)=>snapRate(snap,currency,itemRate);
+  switch(cat){
+    case 'banks':      return snap.banks.reduce((s,b)=>s+(+b.balance||0)*R(b.currency,b.rate),0);
+    case 'insurance':  return snap.insurance.reduce((s,i)=>s+(+i.surrender_value||0)*R(i.currency,i.rate),0);
+    case 'stocks':     return snap.stocks.reduce((s,st)=>s+((+st.stock_value||0)+(+st.cash_value||0))*R(st.currency,st.rate),0);
+    case 'realestate': return snap.realestate.reduce((s,r)=>r.include_in_assets===false?s:s+(+r.current_value||0)-(+r.mortgage||0),0);
+    case 'crypto':     return snap.crypto.reduce((s,c)=>s+(+c.value||0)*R(c.currency,c.rate),0);
+  }
+  return 0;
+}
+
+function calcDebtTotal(snap){ return (!snap||!snap.debts)?0:snap.debts.reduce((s,d)=>s+(+d.amount||0),0); }
+function calcNetWorth(snap){ return snap?ASSET_CATS.reduce((s,c)=>s+calcCatTotal(snap,c),0)-calcCreditTotal(snap)-calcDebtTotal(snap):0; }
+function calcCAGR(v0,vn,y){ return (!v0||!vn||y<=0)?null:Math.pow(vn/v0,1/y)-1; }
+function calcTaxTotal(snap){ return (!snap||!snap.taxes)?0:snap.taxes.reduce((s,t)=>s+(+t.amount||0),0); }
+
+function syncFromPrevYear(targetYear){
+  const prevYear=String(+targetYear-1), snaps=snapshots();
+  if(!snaps[prevYear]) return null;
+  const prevSnap=getSnap(prevYear);
+  if(!ASSET_CATS.some(c=>prevSnap[c]&&prevSnap[c].length>0)) return null;
+  const curSnap=getSnap(targetYear);
+  let count=0;
+  ASSET_CATS.forEach(cat=>{ (prevSnap[cat]||[]).forEach(item=>{ curSnap[cat].push({...item,id:genId()}); count++; }); });
+  return {prevYear,count};
+}
+
+function manualSync(){
+  const prevYr=String(+curYear-1), snaps=snapshots();
+  if(!snaps[prevYr]){showToast(`${prevYr} 年尚未建立`);return;}
+  const prevSnap=getSnap(prevYr);
+  if(!ASSET_CATS.some(c=>prevSnap[c]&&prevSnap[c].length>0)){showToast(`${prevYr} 年沒有資料可同步`);return;}
+  const snap=getSnap(curYear);
+  const curHasData=ASSET_CATS.some(c=>snap[c]&&snap[c].length>0);
+  if(curHasData&&!confirm(`${curYear} 年已有資料，確定從 ${prevYr} 年再次同步？`)) return;
+  const result=syncFromPrevYear(curYear);
+  if(!result){showToast('同步失敗');return;}
+  save(); renderAll(); showToast(`已從 ${prevYr} 年同步 ${result.count} 筆資料`);
+}
+
+function syncForward(){
+  const snap=getSnap(curYear);
+  const itemCount=ASSET_CATS.reduce((n,c)=>n+(snap[c]||[]).length,0);
+  if(!itemCount){showToast('目前年份無資料可向後同步');return;}
+  const snaps=snapshots(), years=Object.keys(snaps).sort((a,b)=>+a-+b);
+  const targets=years.slice(years.indexOf(curYear)+1).filter(y=>!ASSET_CATS.some(c=>{ const s=getSnap(y); return s[c]&&s[c].length>0; }));
+  if(!targets.length){showToast('後續所有年份都已有資料');return;}
+  if(!confirm(`將 ${curYear} 年的 ${itemCount} 筆資料同步到：${targets.join('、')} 年？`)) return;
+  targets.forEach(y=>{ const dst=getSnap(y); ASSET_CATS.forEach(cat=>{ (snap[cat]||[]).forEach(item=>{ dst[cat].push({...item,id:genId()}); }); }); });
+  save(); renderDashboard(); showToast(`已同步 ${itemCount} 筆到 ${targets.join('、')} 年`);
+}
+
+function deleteYear(){
+  const snaps=snapshots();
+  if(Object.keys(snaps).length<=1){showToast('至少需保留一年');return;}
+  if(!confirm(`確定刪除 ${curYear} 年的所有資料？（不可復原）`)) return;
+  const deleted=curYear; delete snaps[curYear];
+  curYear=Object.keys(snaps).sort((a,b)=>b-a)[0];
+  save(); renderRatesBar(); updateYearSel(); renderAll(); showToast(`已刪除 ${deleted} 年資料`);
+}
+
+// ── FORMAT ──
+function fTWD(n){ if(n===null||n===undefined||isNaN(n)) return '–'; return 'NT$ '+Math.round(n).toLocaleString('zh-TW'); }
+function fNum(n){ if(n===null||n===undefined||isNaN(n)) return '–'; return Math.round(n).toLocaleString('zh-TW'); }
+function fPct(n,dec=2){ if(n===null||n===undefined||isNaN(n)) return '–'; return (n>=0?'+':'')+(n*100).toFixed(dec)+'%'; }
+function gClass(n){ if(n===null||isNaN(n)) return 'gz'; return n>0?'gp':(n<0?'gn':'gz'); }
+function genId(){ return Date.now().toString(36)+Math.random().toString(36).substr(2,5); }
+function fmtNum(n){ return (+n||0).toLocaleString('zh-TW'); }
+function esc(s){ return String(s||'').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function fFX(amount, currency){ return currency&&currency!=='TWD'?`${currency} ${fmtNum(amount)} → `:''; }
+
+// ── NAVIGATION ──
+function showSec(s){
+  curSec=s;
+  document.querySelectorAll('.section').forEach(el=>el.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(el=>el.classList.toggle('active',el.dataset.sec===s));
+  document.getElementById('sec-'+s).classList.add('active');
+  if(s==='dashboard') renderDashboard();
+  else if(s==='compare') renderComparison();
+  else if(s==='creditcards') renderCreditCards();
+  else if(s==='debts') renderDebts();
+  else if(s==='expenses') renderExpenses();
+  else renderCat(s);
+}
+
+function renderAll(){
+  document.querySelectorAll('.cur-year-lbl').forEach(el=>el.textContent=curYear);
+  if(curSec==='dashboard') renderDashboard();
+  else if(curSec==='compare') renderComparison();
+  else if(curSec==='creditcards') renderCreditCards();
+  else if(curSec==='debts') renderDebts();
+  else if(curSec==='expenses') renderExpenses();
+  else renderCat(curSec);
+}
+
+// ── DASHBOARD ──
+function renderDashboard(){
+  const snap=getSnap(curYear), snaps=snapshots();
+  const years=Object.keys(snaps).sort((a,b)=>+a-+b);
+  const totals=years.map(y=>calcNetWorth(getSnap(y)));
+  const curTotal=calcNetWorth(snap), idx=years.indexOf(curYear);
+  let yoy=null; if(idx>0){const prev=calcNetWorth(getSnap(years[idx-1]));if(prev>0)yoy=(curTotal-prev)/prev;}
+  const cagrBase=(cagrBaseYear&&years.includes(cagrBaseYear))?cagrBaseYear:years[0];
+  const cagrBaseIdx=years.indexOf(cagrBase);
+  const cagrSpan=idx-cagrBaseIdx;
+  let cagr=null; if(cagrSpan>0) cagr=calcCAGR(totals[cagrBaseIdx],curTotal,cagrSpan);
+  const taxTotal=calcTaxTotal(snap);
+  const expenseTotal=calcExpenseTotal(snap);
+  const creditTotal=calcCreditTotal(snap);
+  const debtTotal=calcDebtTotal(snap);
+  const prevSnap=idx>0?getSnap(years[idx-1]):null;
+  const prevTotal=prevSnap?calcNetWorth(prevSnap):null;
+  const prevLoans=prevSnap?calcLoanTotal(prevSnap):0;
+  const realGrowthAmt=(prevTotal!==null&&expenseTotal>0)?((curTotal-prevTotal)+expenseTotal-prevLoans):null;
+  const realGrowthRate=(realGrowthAmt!==null&&prevTotal>0)?realGrowthAmt/prevTotal:null;
+  const isEmpty=!ASSET_CATS.some(c=>snap[c]&&snap[c].length>0);
+  const banner=document.getElementById('syncBanner');
+  if(isEmpty){
+    const prevYr=String(+curYear-1);
+    const prevHasData=snaps[prevYr]&&ASSET_CATS.some(c=>snaps[prevYr][c]&&snaps[prevYr][c].length>0);
+    banner.innerHTML=prevHasData?`<div class="sync-banner"><div class="sync-banner-txt">&#128196; ${curYear} 年尚無資料</div><button class="btn btn-primary" onclick="manualSync()">從 ${prevYr} 年同步前一年資料</button></div>`:'';
+  } else banner.innerHTML='';
+  const expSub=expenseTotal>0&&realGrowthAmt!==null
+    ?`含花費獲利 <span class="${gClass(realGrowthRate)}">${(realGrowthAmt>=0?'+':'')+fTWD(realGrowthAmt)}（${fPct(realGrowthRate)}）</span>`
+    :'大額支出合計';
+  const expenseCard=`<div class="sum-card" style="border-color:#e65100"><div class="lbl">&#128176; 本年重要花費／借款</div><div class="val" style="color:${expenseTotal>0?'#e65100':'#bbb'}">${expenseTotal>0?fTWD(expenseTotal):'–'}</div><div class="sub">${expSub}</div></div>`;
+  document.getElementById('dashSum').innerHTML=`
+    <div class="sum-card sum-total"><div class="lbl">&#128200; ${curYear} 年淨資產</div><div class="val">${fTWD(curTotal)}</div><div class="sub">${(creditTotal>0||debtTotal>0)?`已扣除 <span style="color:#c62828;font-weight:700">${fTWD(creditTotal+debtTotal)}</span>（${[creditTotal>0?'信用卡':null,debtTotal>0?'負債':null].filter(Boolean).join('＋')}）`:'資產合計（台幣）'}</div></div>
+    <div class="sum-card sum-yoy"><div class="lbl">&#128197; 年度增長率（YoY）</div><div class="val ${gClass(yoy)}">${fPct(yoy)}</div><div class="sub">與上一年相比</div></div>
+    <div class="sum-card sum-cagr"><div class="lbl">&#9650; 年化增長率（CAGR）<select onchange="setCagrBase(this.value)" style="margin-left:6px;font-size:.7rem;padding:1px 4px;border:1px solid #e0e0e0;border-radius:4px;background:#fff;cursor:pointer;color:#555">${years.map(y=>`<option value="${y}"${y===cagrBase?' selected':''}>${y}起</option>`).join('')}</select></div><div class="val ${gClass(cagr)}">${fPct(cagr)}</div><div class="sub">${cagrBase}～${curYear} 年（${cagrSpan}年間）</div></div>
+    <div class="sum-card sum-tax"><div class="lbl">&#128181; 本年稅費支出</div><div class="val">${fTWD(taxTotal)}</div><div class="sub">各項稅金合計</div></div>
+    ${expenseCard}`;
+  renderLineChart(years,totals); renderPieChart(snap); renderBreakdown(snap); renderGrowthTable(years);
+}
+
+function topCat(snap){ let max=0,name='–'; ASSET_CATS.forEach(c=>{const v=calcCatTotal(snap,c);if(v>max){max=v;name=CAT_NAMES[c];}}); return name; }
+function setCagrBase(y){ cagrBaseYear=y; renderDashboard(); }
+
+function renderLineChart(years,totals){
+  const ctx=document.getElementById('chartLine').getContext('2d');
+  if(charts.line) charts.line.destroy();
+  const ds=ASSET_CATS.map(c=>({label:CAT_NAMES[c],data:years.map(y=>calcCatTotal(getSnap(y),c)),backgroundColor:CAT_COLORS[c]+'33',borderColor:CAT_COLORS[c],borderWidth:2,pointRadius:4,tension:.35,fill:false}));
+  ds.unshift({label:'總資產',data:totals,borderColor:'#1a237e',backgroundColor:'#1a237e22',borderWidth:3,pointRadius:5,tension:.35,fill:true});
+  charts.line=new Chart(ctx,{type:'line',data:{labels:years.map(y=>y+'年'),datasets:ds},options:{responsive:true,plugins:{legend:{position:'bottom',labels:{font:{size:11},boxWidth:12}}},scales:{y:{ticks:{callback:v=>'NT$ '+Math.round(v/10000)+'萬',font:{size:11}},grid:{color:'#f0f0f0'}},x:{grid:{display:false}}}}});
+}
+
+function renderPieChart(snap){
+  document.getElementById('pieYear').textContent=curYear;
+  const ctx=document.getElementById('chartPie').getContext('2d');
+  if(charts.pie) charts.pie.destroy();
+  charts.pie=new Chart(ctx,{type:'doughnut',data:{labels:ASSET_CATS.map(c=>CAT_NAMES[c]),datasets:[{data:ASSET_CATS.map(c=>Math.max(0,calcCatTotal(snap,c))),backgroundColor:ASSET_CATS.map(c=>CAT_COLORS[c]),borderWidth:2,borderColor:'#fff'}]},options:{responsive:true,cutout:'50%',plugins:{legend:{display:false}}}});
+}
+
+function renderBreakdown(snap){
+  const catSum=ASSET_CATS.reduce((s,c)=>s+Math.max(0,calcCatTotal(snap,c)),0);
+  const rows=ASSET_CATS.map(c=>({c,v:calcCatTotal(snap,c),pct:catSum>0?calcCatTotal(snap,c)/catSum*100:0}));
+  rows.sort((a,b)=>b.pct-a.pct);
+  document.getElementById('breakdown').innerHTML=rows.map(({c,v,pct})=>
+    `<div class="bk-item"><div class="bk-left"><div class="dot" style="background:${CAT_COLORS[c]}"></div>${CAT_NAMES[c]}</div><div class="bk-right"><div class="bk-val">${fTWD(v)}</div><div class="bk-pct">${pct.toFixed(1)}%</div></div></div>`
+  ).join('');
+}
+
+function renderGrowthTable(years){
+  const hasExpenses=years.some(y=>calcExpenseTotal(getSnap(y))>0);
+  const hasDebts=years.some(y=>calcDebtTotal(getSnap(y))>0);
+  const thead=`<thead><tr><th>年份</th><th class="tr">淨資產</th><th class="tr">增長額</th><th class="tr">增長率</th>${ASSET_CATS.map(c=>`<th class="tr">${CAT_NAMES[c]}</th>`).join('')}<th class="tr" style="color:#c62828">稅費</th>${hasDebts?`<th class="tr" style="color:#c62828">負債</th>`:''}${hasExpenses?`<th class="tr" style="color:#e65100">重要花費</th><th class="tr" style="color:#00796b">含花費獲利</th><th class="tr" style="color:#00796b">含花費獲利率</th>`:''}</tr></thead>`;
+  const rows=years.map((y,i)=>{
+    const snap=getSnap(y),total=calcNetWorth(snap);
+    let gAmt='–',gPct='–',gCls='';
+    let rAmt='–',rPct='–';
+    if(i>0){
+      const ps=getSnap(years[i-1]),prev=calcNetWorth(ps),diff=total-prev,rate=prev>0?diff/prev:null;
+      gAmt=(diff>=0?'+':'')+fNum(diff);gPct=fPct(rate);gCls=gClass(rate);
+      if(hasExpenses){const expT=calcExpenseTotal(snap),pLoan=calcLoanTotal(ps),realD=diff+expT-pLoan,realR=prev>0?realD/prev:null;rAmt=`<span class="${gClass(realR)}">${(realD>=0?'+':'')+fNum(realD)}</span>`;rPct=`<span class="${gClass(realR)}">${fPct(realR)}</span>`;}
+    }
+    const taxAmt=calcTaxTotal(snap),expItems=snap.expenses||[],expAmt=calcExpenseTotal(snap),debtAmt=calcDebtTotal(snap);
+    const expNotes=expItems.length?`<div style="font-size:.7rem;color:#bbb;margin-top:2px;text-align:center">${expItems.map(e=>esc(e.name)).join('／')}</div>`:'';
+    const taxRateNote=(()=>{
+      const items=snap.taxes||[];
+      const joint=items.find(t=>t.is_joint&&(t.self_rate||t.spouse_rate));
+      if(joint) return `${joint.self_rate||'?'}%/${joint.spouse_rate||'?'}%`;
+      const single=items.find(t=>!t.is_joint&&(t.self_rate||t.tax_rate));
+      if(single) return `${single.self_rate||single.tax_rate}%`;
+      return '';
+    })();
+    const taxCell=`<td class="tr" style="color:#c62828;vertical-align:top">${taxAmt>0?fNum(taxAmt):'–'}${taxRateNote?`<div style="font-size:.7rem;color:#e08080;margin-top:2px;font-weight:400;text-align:center">${taxRateNote}</div>`:''}</td>`;
+    const entryNote=snap.entry_date?`<div style="font-size:.68rem;color:#bbb;margin-top:1px">${snap.entry_date}</div>`:'';
+    const debtNote=hasDebts?`<td class="tr" style="color:#c62828">${debtAmt>0?fNum(debtAmt):'–'}</td>`:'';
+    return `<tr${y===curYear?' style="background:#f0f4ff"':''}><td><strong>${y}</strong>${entryNote}</td><td class="tr">${fNum(total)}</td><td class="tr">${gAmt}</td><td class="tr ${gCls}">${gPct}</td>${ASSET_CATS.map(c=>`<td class="tr">${fNum(calcCatTotal(snap,c))}</td>`).join('')}${taxCell}${debtNote}${hasExpenses?`<td class="tr" style="color:#e65100;vertical-align:top">${expAmt>0?fNum(expAmt):'–'}${expNotes}</td><td class="tr">${rAmt}</td><td class="tr">${rPct}</td>`:''}</tr>`;
+  }).join('');
+  document.getElementById('growthTable').innerHTML=thead+'<tbody>'+rows+'</tbody>';
+}
+
+// ── COMPARISON ──
+function renderComparison(){
+  const el=document.getElementById('compareContent');
+  if(db.people.length<2){ el.innerHTML=`<div class="card"><div class="empty"><div class="empty-icon">&#128101;</div><p>請先新增至少 2 位成員，再使用比較功能</p></div></div>`; return; }
+  const cards=db.people.map((p,i)=>{
+    const pSnaps=p.snapshots||{},snap=pSnaps[curYear]||emptySnap(),total=calcNetWorth(snap);
+    const py=Object.keys(pSnaps).sort((a,b)=>+a-+b),iy=py.indexOf(curYear);
+    let yoy=null; if(iy>0){const prev=calcNetWorth(pSnaps[py[iy-1]]||emptySnap());if(prev>0)yoy=(total-prev)/prev;}
+    const color=personColor(i),taxT=calcTaxTotal(snap);
+    return `<div class="compare-person-card" style="border-color:${color}"><div class="lbl" style="color:${color};font-weight:700">&#128100; ${esc(p.name)}</div><div class="val" style="color:${color}">${fTWD(total)}</div><div class="sub">${curYear} 年 &nbsp;|&nbsp; YoY <span class="${gClass(yoy)}">${fPct(yoy)}</span></div><div class="sub" style="margin-top:4px">稅費：${taxT>0?fTWD(taxT):'–'}</div></div>`;
+  }).join('');
+  el.innerHTML=`<div class="compare-sum">${cards}</div><div class="chart-grid"><div class="chart-box"><h3>&#128200; 歷年資產走勢比較</h3><canvas id="chartCompareLine" height="200"></canvas></div><div class="chart-box"><h3>&#128202; ${curYear} 年各類資產</h3><canvas id="chartCompareBar" height="220"></canvas></div></div><div class="card"><div class="card-header"><div class="card-title">&#128203; 各年度總資產比較</div></div><div class="tbl-wrap"><table id="compareTable"></table></div></div>`;
+  renderCompareLine(); renderCompareBar(); renderCompareTable();
+}
+
+function renderCompareLine(){
+  const allYears=new Set(); db.people.forEach(p=>Object.keys(p.snapshots||{}).forEach(y=>allYears.add(y)));
+  const years=Array.from(allYears).sort((a,b)=>+a-+b);
+  const ds=db.people.map((p,i)=>({label:p.name,data:years.map(y=>calcNetWorth((p.snapshots||{})[y]||emptySnap())),borderColor:personColor(i),backgroundColor:personColor(i)+'33',borderWidth:2.5,pointRadius:4,tension:.35,fill:false}));
+  const ctx=document.getElementById('chartCompareLine').getContext('2d');
+  if(charts.compareLine) charts.compareLine.destroy();
+  charts.compareLine=new Chart(ctx,{type:'line',data:{labels:years.map(y=>y+'年'),datasets:ds},options:{responsive:true,plugins:{legend:{position:'bottom',labels:{font:{size:11},boxWidth:12}}},scales:{y:{ticks:{callback:v=>'NT$ '+Math.round(v/10000)+'萬',font:{size:11}},grid:{color:'#f0f0f0'}},x:{grid:{display:false}}}}});
+}
+
+function renderCompareBar(){
+  const ds=db.people.map((p,i)=>({label:p.name,data:ASSET_CATS.map(c=>Math.max(0,calcCatTotal((p.snapshots||{})[curYear]||emptySnap(),c))),backgroundColor:personColor(i)+'bb',borderColor:personColor(i),borderWidth:1.5}));
+  const ctx=document.getElementById('chartCompareBar').getContext('2d');
+  if(charts.compareBar) charts.compareBar.destroy();
+  charts.compareBar=new Chart(ctx,{type:'bar',data:{labels:ASSET_CATS.map(c=>CAT_NAMES[c]),datasets:ds},options:{responsive:true,plugins:{legend:{position:'bottom',labels:{font:{size:11},boxWidth:12}}},scales:{y:{ticks:{callback:v=>'NT$ '+Math.round(v/10000)+'萬',font:{size:11}},grid:{color:'#f0f0f0'}},x:{grid:{display:false}}}}});
+}
+
+function renderCompareTable(){
+  const allYears=new Set(); db.people.forEach(p=>Object.keys(p.snapshots||{}).forEach(y=>allYears.add(y)));
+  const years=Array.from(allYears).sort((a,b)=>+a-+b);
+  const thead=`<thead><tr><th>年份</th>${db.people.map((p,i)=>`<th class="tr" style="color:${personColor(i)}">${esc(p.name)}</th>`).join('')}${db.people.map((p,i)=>`<th class="tr" style="color:${personColor(i)};font-size:.78rem">${esc(p.name)} YoY</th>`).join('')}</tr></thead>`;
+  const rows=years.map(y=>{
+    const tTds=db.people.map(p=>`<td class="tr">${fTWD(calcNetWorth((p.snapshots||{})[y]||emptySnap()))}</td>`).join('');
+    const yTds=db.people.map(p=>{const ps=p.snapshots||{},py=Object.keys(ps).sort((a,b)=>+a-+b),iy=py.indexOf(y);if(iy<=0)return`<td class="tr gz">–</td>`;const cur=calcNetWorth(ps[y]||emptySnap()),prev=calcNetWorth(ps[py[iy-1]]||emptySnap()),yoy=prev>0?(cur-prev)/prev:null;return`<td class="tr ${gClass(yoy)}">${fPct(yoy)}</td>`;}).join('');
+    return `<tr${y===curYear?' style="background:#f0f4ff"':''}><td><strong>${y}</strong></td>${tTds}${yTds}</tr>`;
+  }).join('');
+  document.getElementById('compareTable').innerHTML=thead+'<tbody>'+rows+'</tbody>';
+}
+
+// ── CATEGORY RENDER ──
+function renderCat(cat){
+  const snap=getSnap(curYear);
+  let items=snap[cat]||[];
+  if(cat==='banks'){
+    items=[...items].sort((a,b)=>{
+      const bc=String(a.bank||'').localeCompare(String(b.bank||''),'zh-TW');
+      if(bc!==0) return bc;
+      const tc=ACC_TYPES.indexOf(a.acc_type||'')-ACC_TYPES.indexOf(b.acc_type||'');
+      if(tc!==0) return tc;
+      const ca=a.currency||'TWD',cb=b.currency||'TWD';
+      if(ca==='TWD'&&cb!=='TWD') return -1;
+      if(ca!=='TWD'&&cb==='TWD') return 1;
+      return ca.localeCompare(cb);
+    });
+  }
+  const total=cat==='taxes'?calcTaxTotal(snap):calcCatTotal(snap,cat);
+  document.getElementById('tot-'+cat).textContent=fTWD(total);
+  document.getElementById('list-'+cat).innerHTML=items.length?items.map(item=>renderItem(cat,item)).join(''):`<div class="empty"><div class="empty-icon">&#128193;</div><p>尚無資料，點選右上角新增</p></div>`;
+}
+
+function renderItem(cat,item){ switch(cat){ case 'banks':return renderBank(item);case 'insurance':return renderInsurance(item);case 'stocks':return renderStock(item);case 'realestate':return renderRealEstate(item);case 'crypto':return renderCrypto(item);case 'taxes':return renderTax(item); } }
+function itemActions(cat,id){ return `<div class="asset-actions"><button class="btn btn-primary btn-sm" onclick="openEdit('${cat}','${id}')">編輯</button><button class="btn btn-danger btn-sm" onclick="delItem('${cat}','${id}')">刪除</button></div>`; }
+
+function renderBank(b){
+  const snap=getSnap(curYear), v=(+b.balance||0)*snapRate(snap,b.currency,b.rate);
+  const isDeposit=b.acc_type==='定存'||b.acc_type==='外幣定存';
+  const ccyBadge=b.currency&&b.currency!=='TWD'?` <span class="badge by">${b.currency}</span>`:'';
+  const fxInfo=b.currency&&b.currency!=='TWD'?` ${b.currency} ${fmtNum(b.balance)} × ${getRate(b.currency)}`:'';
+  const depInfo=isDeposit?[b.interest_rate?`利率 ${b.interest_rate}%`:'',b.maturity?`到期 ${b.maturity}`:''].filter(Boolean).join(' · '):'';
+  const detail=[fxInfo.trim(),depInfo,b.note?esc(b.note):''].filter(Boolean).join(' · ');
+  return `<div class="asset-item"><div class="asset-info"><div class="asset-name">${esc(b.bank)} <span class="badge bb">${esc(b.acc_type)}</span>${ccyBadge}</div><div class="asset-detail">${detail||'–'}</div></div><div class="asset-val"><div class="asset-amount">${fTWD(v)}</div></div>${itemActions('banks',b.id)}</div>`;
+}
+
+function renderInsurance(i){
+  const snap=getSnap(curYear), r=snapRate(snap,i.currency,i.rate);
+  const twdVal=(+i.surrender_value||0)*r, twdPremium=(+i.premium_paid||0)*r;
+  const gain=twdVal-twdPremium, gainTxt=(gain>=0?'+':'')+fTWD(gain);
+  const ccyBadge=i.currency&&i.currency!=='TWD'?` <span class="badge by">${i.currency}</span>`:'';
+  const fxInfo=i.currency&&i.currency!=='TWD'?` (${i.currency} ${fmtNum(i.surrender_value)} × ${getRate(i.currency)})`:'';
+  return `<div class="asset-item"><div class="asset-info"><div class="asset-name">${esc(i.name)} <span class="badge bp">${esc(i.company)}</span> <span class="badge bo">${i.ins_type}</span>${ccyBadge}</div><div class="asset-detail">已繳保費 ${fTWD(twdPremium)} · 損益 ${gainTxt} · 起保 ${i.start_date||'–'}${fxInfo}</div></div><div class="asset-val"><div class="asset-amount">${fTWD(twdVal)}</div><div class="asset-sub">現金價值</div></div>${itemActions('insurance',i.id)}</div>`;
+}
+
+function renderStock(s){
+  const snap=getSnap(curYear), r=snapRate(snap,s.currency,s.rate);
+  const stockTWD=(+s.stock_value||0)*r, cashTWD=(+s.cash_value||0)*r, total=stockTWD+cashTWD;
+  const mktClass=s.market==='台股'?'bg':s.market==='美股'?'bb':'bo';
+  const ccyBadge=s.currency&&s.currency!=='TWD'?` <span class="badge by">${s.currency}</span>`:'';
+  const fxNote=s.currency&&s.currency!=='TWD'?` (匯率 ${getRate(s.currency)})`:'';
+  return `<div class="asset-item"><div class="asset-info"><div class="asset-name">${esc(s.broker)} <span class="badge ${mktClass}">${esc(s.market)}</span>${ccyBadge}</div><div class="asset-detail">股票市值 ${fTWD(stockTWD)} · 證券戶現金 ${fTWD(cashTWD)}${fxNote}${s.note?' · '+esc(s.note):''}</div></div><div class="asset-val"><div class="asset-amount">${fTWD(total)}</div><div class="asset-sub">合計（台幣）</div></div>${itemActions('stocks',s.id)}</div>`;
+}
+
+function renderRealEstate(r){
+  const net=(+(r.current_value)||0)-(+(r.mortgage)||0), gain=(+(r.current_value)||0)-(+(r.purchase_price)||0);
+  const inclTag=r.include_in_assets===false?'<span class="badge br">不計入資產</span>':'<span class="badge bg">計入資產</span>';
+  const paidStr=r.paid_amount?` · 已付 ${fTWD(+r.paid_amount)}`:'';
+  return `<div class="asset-item"><div class="asset-info"><div class="asset-name">${esc(r.name)} ${inclTag}</div><div class="asset-detail">購入 ${fTWD(+r.purchase_price)} · 現值 ${fTWD(+r.current_value)} · 剩餘貸款 ${fTWD(+r.mortgage)}${paidStr} · 增值 <span class="${gClass(gain)}">${(gain>=0?'+':'')+fTWD(gain)}</span>${r.address?' · '+esc(r.address):''}</div></div><div class="asset-val"><div class="asset-amount">${r.include_in_assets===false?'–':fTWD(net)}</div><div class="asset-sub">淨值（現值－貸款）</div></div>${itemActions('realestate',r.id)}</div>`;
+}
+
+function renderCrypto(c){
+  const snap=getSnap(curYear), v=(+c.value||0)*snapRate(snap,c.currency,c.rate);
+  const ccyBadge=c.currency&&c.currency!=='TWD'?` <span class="badge by">${c.currency}</span>`:'';
+  const fxInfo=c.currency&&c.currency!=='TWD'?` (${c.currency} ${fmtNum(c.value)} × ${getRate(c.currency)})`:'';
+  return `<div class="asset-item"><div class="asset-info"><div class="asset-name">${esc(c.platform)}${ccyBadge}</div><div class="asset-detail">總市值${fxInfo}${c.note?' · '+esc(c.note):''}</div></div><div class="asset-val"><div class="asset-amount">${fTWD(v)}</div><div class="asset-sub">市值（台幣）</div></div>${itemActions('crypto',c.id)}</div>`;
+}
+
+function renderTax(t){
+  let splitLine='';
+  if(t.is_joint){
+    const sr=t.self_rate?`<span class="badge bo">${t.self_rate}%</span>`:'';
+    const spr=t.spouse_rate?`<span class="badge br">${t.spouse_rate}%</span>`:'';
+    const sAmt=t.self_amount!=null?+t.self_amount:+t.amount;
+    const spAmt=t.spouse_amount!=null?+t.spouse_amount:0;
+    splitLine=`<div style="font-size:.78rem;margin-top:4px;display:flex;gap:10px;flex-wrap:wrap">
+      <span>本人 ${sr} <span style="color:#1a237e;font-weight:700">${fTWD(sAmt)}</span></span>
+      <span>配偶 ${spr} <span style="color:#b71c1c;font-weight:700">${fTWD(spAmt)}</span></span>
+    </div>`;
+  } else if(t.self_rate||t.tax_rate){
+    const r=t.self_rate||t.tax_rate;
+    splitLine=`<div style="font-size:.78rem;margin-top:3px;color:#888">單人繳稅 <span class="badge bo">${r}%</span></div>`;
+  }
+  return `<div class="asset-item"><div class="asset-info"><div class="asset-name">${esc(t.name)} <span class="badge br">${esc(t.tax_type||'其他')}</span></div><div class="asset-detail">${t.paid_date||'未填日期'}${t.note?' · '+esc(t.note):''}</div>${splitLine}</div><div class="asset-val"><div class="asset-amount" style="color:#c62828">${fTWD(+t.amount)}</div></div>${itemActions('taxes',t.id)}</div>`;
+}
+
+// ── CRUD ──
+function openAdd(cat){
+  editId=null; editCat=cat;
+  if(cat==='creditcards'){
+    document.getElementById('modalTitle').textContent='新增信用卡未結清帳款';
+    document.getElementById('modalBody').innerHTML=formHTMLCredit(null);
+    document.getElementById('overlay').classList.add('open');
+    return;
+  }
+  if(cat==='expenses'){
+    document.getElementById('modalTitle').textContent='新增重要花費／借款';
+    document.getElementById('modalBody').innerHTML=formHTMLExpense(null);
+    document.getElementById('overlay').classList.add('open');
+    return;
+  }
+  if(cat==='debts'){
+    document.getElementById('modalTitle').textContent='新增負債';
+    document.getElementById('modalBody').innerHTML=formHTMLDebt(null);
+    document.getElementById('overlay').classList.add('open');
+    return;
+  }
+  document.getElementById('modalTitle').textContent='新增'+CAT_NAMES[cat];
+  document.getElementById('modalBody').innerHTML=formHTML(cat,null);
+  document.getElementById('overlay').classList.add('open');
+  bindFormEvents(cat);
+}
+function openEdit(cat,id){ editCat=cat;editId=id; const snap=getSnap(curYear),item=snap[cat].find(x=>x.id===id); if(!item)return; document.getElementById('modalTitle').textContent='編輯'+CAT_NAMES[cat]; document.getElementById('modalBody').innerHTML=formHTML(cat,item); document.getElementById('overlay').classList.add('open'); bindFormEvents(cat); }
+
+function bindFormEvents(cat){
+  if(cat==='banks'){
+    const accSel=document.getElementById('f_acc_type'),depRow=document.getElementById('depositRow');
+    if(accSel&&depRow){ const t=()=>{const d=accSel.value==='定存'||accSel.value==='外幣定存';depRow.style.display=d?'grid':'none';}; accSel.addEventListener('change',t);t(); }
+  }
+  if(cat==='taxes') updateTaxTotal();
+}
+
+function updateTaxTotal(){
+  const sb=document.getElementById('spouseBlock'); if(!sb) return;
+  const isJoint=!!(document.getElementById('f_is_joint')||{}).checked;
+  sb.style.display=isJoint?'block':'none';
+  const selfAmt=+(v('f_self_amount'))||0;
+  const spouseAmt=isJoint?(+(v('f_spouse_amount'))||0):0;
+  const total=selfAmt+spouseAmt;
+  const td=document.getElementById('taxTotalDisp');
+  if(td){td.style.display=isJoint&&total>0?'block':'none';td.textContent=`兩人合計：${fTWD(total)}`;}
+}
+
+function closeModal(){ document.getElementById('overlay').classList.remove('open'); editId=null;editCat=null; }
+function overlayClick(e){ if(e.target===document.getElementById('overlay'))closeModal(); }
+
+function saveForm(){
+  const cat=editCat, snap=getSnap(curYear);
+  if(cat==='creditcards'){
+    if(!v('f_name')||!v('f_amount')){showToast('請填寫必要欄位');return;}
+    const item={name:v('f_name'),bank:v('f_bank'),amount:v('f_amount'),note:v('f_note')};
+    if(editId){const idx=snap.creditcards.findIndex(x=>x.id===editId);if(idx>=0)snap.creditcards[idx]={...item,id:editId};}
+    else snap.creditcards.push({...item,id:genId()});
+    save();closeModal();renderCreditCards();showToast('儲存成功');
+    return;
+  }
+  if(cat==='expenses'){
+    if(!v('f_name')||!v('f_amount')){showToast('請填寫必要欄位');return;}
+    const item={name:v('f_name'),expense_type:v('f_expense_type'),amount:v('f_amount'),date:v('f_date'),note:v('f_note')};
+    if(editId){const idx=snap.expenses.findIndex(x=>x.id===editId);if(idx>=0)snap.expenses[idx]={...item,id:editId};}
+    else snap.expenses.push({...item,id:genId()});
+    save();closeModal();renderExpenses();showToast('儲存成功');
+    return;
+  }
+  if(cat==='debts'){
+    if(!v('f_name')||!v('f_amount')){showToast('請填寫必要欄位');return;}
+    const item={name:v('f_name'),debt_type:v('f_debt_type'),amount:v('f_amount'),interest_rate:v('f_interest_rate'),monthly_payment:v('f_monthly_payment'),start_date:v('f_start_date'),note:v('f_note')};
+    if(editId){const idx=snap.debts.findIndex(x=>x.id===editId);if(idx>=0)snap.debts[idx]={...item,id:editId};}
+    else snap.debts.push({...item,id:genId()});
+    save();closeModal();renderDebts();showToast('儲存成功');
+    return;
+  }
+  const item=buildItem(cat); if(!item)return;
+  if(editId){const idx=snap[cat].findIndex(x=>x.id===editId);if(idx>=0)snap[cat][idx]={...item,id:editId};}
+  else snap[cat].push({...item,id:genId()});
+  save();closeModal();renderCat(cat);showToast('儲存成功');
+}
+
+function delItem(cat,id){
+  if(!confirm('確定刪除？'))return;
+  const snap=getSnap(curYear); snap[cat]=snap[cat].filter(x=>x.id!==id);
+  save();renderCat(cat);showToast('已刪除');
+}
+
+function v(id){ return (document.getElementById(id)||{}).value||''; }
+
+function buildItem(cat){
+  switch(cat){
+    case 'banks':{
+      if(!v('f_bank')){showToast('請填寫必要欄位');return null;}
+      return {bank:v('f_bank'),acc_type:v('f_acc_type'),currency:v('f_currency'),balance:v('f_balance'),interest_rate:v('f_irate'),maturity:v('f_maturity'),note:v('f_note')};
+    }
+    case 'insurance':{
+      if(!v('f_name')||!v('f_company')){showToast('請填寫必要欄位');return null;}
+      return {name:v('f_name'),company:v('f_company'),ins_type:v('f_type'),currency:v('f_currency'),premium_paid:v('f_premium'),surrender_value:v('f_surrender'),face_value:v('f_face'),start_date:v('f_start')};
+    }
+    case 'stocks':{
+      if(!v('f_broker')||!v('f_stock_value')){showToast('請填寫必要欄位');return null;}
+      return {broker:v('f_broker'),market:v('f_market'),currency:v('f_currency'),stock_value:v('f_stock_value'),cash_value:v('f_cash_value')||'0',note:v('f_note')};
+    }
+    case 'realestate':{
+      if(!v('f_name')){showToast('請填寫必要欄位');return null;}
+      const incl=document.getElementById('f_include');
+      return {name:v('f_name'),address:v('f_address'),purchase_price:v('f_pp'),current_value:v('f_cv'),mortgage:v('f_mortgage'),purchase_year:v('f_pyear'),paid_amount:v('f_paid'),include_in_assets:incl?incl.checked:true};
+    }
+    case 'crypto':{
+      if(!v('f_platform')||!v('f_value')){showToast('請填寫必要欄位');return null;}
+      return {platform:v('f_platform'),currency:v('f_currency'),value:v('f_value'),note:v('f_note')};
+    }
+    case 'taxes':{
+      if(!v('f_name')||!v('f_self_amount')){showToast('請填寫必要欄位');return null;}
+      const isJoint=!!(document.getElementById('f_is_joint')||{}).checked;
+      const selfAmt=+(v('f_self_amount'))||0, selfRate=v('f_self_rate');
+      const spouseAmt=isJoint?(+(v('f_spouse_amount'))||0):0, spouseRate=isJoint?v('f_spouse_rate'):'';
+      return {name:v('f_name'),tax_type:v('f_tax_type'),amount:String(selfAmt+spouseAmt),paid_date:v('f_date'),note:v('f_note'),is_joint:isJoint,self_amount:selfAmt,self_rate:selfRate,spouse_amount:isJoint?spouseAmt:null,spouse_rate:isJoint?spouseRate:null};
+    }
+  }
+}
+
+// ── FORMS ──
+function formHTML(cat,d){
+  d=d||{};
+  const btn=`<div class="form-actions"><button class="btn" style="background:#f0f0f0;color:#333" onclick="closeModal()">取消</button><button class="btn btn-primary" onclick="saveForm()">儲存</button></div>`;
+  const rates=getSnap(curYear).rates;
+  // Currency selector — shows current central rate as hint
+  const ccySel=(selId)=>{
+    const opts=CURRENCIES.map(c=>{
+      const hint=c!=='TWD'&&rates[c]?` (1${c}=${rates[c]})`:'';
+      return `<option value="${c}"${c===(d.currency||'TWD')?' selected':''}>${c}${hint}</option>`;
+    }).join('');
+    return `<div class="fg"><label class="fl">幣別（匯率在上方統一設定）</label><select class="fc" id="${selId}">${opts}</select></div>`;
+  };
+
+  switch(cat){
+    case 'banks': return `
+      <div class="form-row">
+        <div class="fg"><label class="fl">銀行名稱 *</label><input class="fc" id="f_bank" value="${esc(d.bank||'')}"></div>
+        <div class="fg"><label class="fl">帳戶類型</label><select class="fc" id="f_acc_type">${ACC_TYPES.map(t=>`<option${t===(d.acc_type||'活儲')?' selected':''}>${t}</option>`).join('')}</select></div>
+      </div>
+      ${ccySel('f_currency')}
+      <div class="fg"><label class="fl">金額／餘額 *</label><input class="fc" type="number" id="f_balance" value="${d.balance||''}" min="0"></div>
+      <div class="form-row" id="depositRow" style="display:none">
+        <div class="fg"><label class="fl">年利率 (%)</label><input class="fc" type="number" id="f_irate" value="${d.interest_rate||''}" step="0.01" min="0"></div>
+        <div class="fg"><label class="fl">到期日</label><input class="fc" type="month" id="f_maturity" value="${d.maturity||''}"></div>
+      </div>
+      <div class="fg"><label class="fl">備註</label><input class="fc" id="f_note" value="${esc(d.note||'')}"></div>
+      ${btn}`;
+
+    case 'insurance': return `
+      <div class="form-row">
+        <div class="fg"><label class="fl">保單名稱 *</label><input class="fc" id="f_name" value="${esc(d.name||'')}"></div>
+        <div class="fg"><label class="fl">保險公司 *</label><input class="fc" id="f_company" value="${esc(d.company||'')}"></div>
+      </div>
+      <div class="form-row">
+        <div class="fg"><label class="fl">保單類型</label><select class="fc" id="f_type">${INS_TYPES.map(t=>`<option${t===(d.ins_type||'儲蓄險')?' selected':''}>${t}</option>`).join('')}</select></div>
+        <div class="fg"><label class="fl">起保日期</label><input class="fc" type="date" id="f_start" value="${d.start_date||''}"></div>
+      </div>
+      ${ccySel('f_currency')}
+      <div class="form-row">
+        <div class="fg"><label class="fl">累計已繳保費</label><input class="fc" type="number" id="f_premium" value="${d.premium_paid||''}" min="0"></div>
+        <div class="fg"><label class="fl">現金價值／解約金 *</label><input class="fc" type="number" id="f_surrender" value="${d.surrender_value||''}" min="0"></div>
+      </div>
+      <div class="fg"><label class="fl">保額（參考用）</label><input class="fc" type="number" id="f_face" value="${d.face_value||''}" min="0"></div>
+      ${btn}`;
+
+    case 'stocks': return `
+      <div class="form-row">
+        <div class="fg"><label class="fl">券商／帳戶名稱 *</label><input class="fc" id="f_broker" value="${esc(d.broker||'')}" placeholder="如 元大證券、TD Ameritrade"></div>
+        <div class="fg"><label class="fl">市場</label><select class="fc" id="f_market">${MARKETS.map(m=>`<option${m===(d.market||'台股')?' selected':''}>${m}</option>`).join('')}</select></div>
+      </div>
+      ${ccySel('f_currency')}
+      <div class="form-row">
+        <div class="fg"><label class="fl">股票市值 *</label><input class="fc" type="number" id="f_stock_value" value="${d.stock_value||''}" min="0" placeholder="持股合計市值"></div>
+        <div class="fg"><label class="fl">證券戶剩餘現金</label><input class="fc" type="number" id="f_cash_value" value="${d.cash_value||0}" min="0" placeholder="帳戶內未投資現金"></div>
+      </div>
+      <div class="fg"><label class="fl">備註</label><input class="fc" id="f_note" value="${esc(d.note||'')}"></div>
+      ${btn}`;
+
+    case 'realestate': return `
+      <div class="form-row">
+        <div class="fg"><label class="fl">物件名稱 *</label><input class="fc" id="f_name" value="${esc(d.name||'')}" placeholder="如 台北自住房"></div>
+        <div class="fg"><label class="fl">購入年份</label><input class="fc" type="number" id="f_pyear" value="${d.purchase_year||''}" min="1900" max="2100"></div>
+      </div>
+      <div class="fg"><label class="fl">地址</label><input class="fc" id="f_address" value="${esc(d.address||'')}"></div>
+      <div class="form-row">
+        <div class="fg"><label class="fl">購入價格 (NT$)</label><input class="fc" type="number" id="f_pp" value="${d.purchase_price||''}" min="0"></div>
+        <div class="fg"><label class="fl">目前估值 (NT$)</label><input class="fc" type="number" id="f_cv" value="${d.current_value||''}" min="0"></div>
+      </div>
+      <div class="form-row">
+        <div class="fg"><label class="fl">剩餘貸款 (NT$)（無貸款填 0）</label><input class="fc" type="number" id="f_mortgage" value="${d.mortgage||0}" min="0"></div>
+        <div class="fg"><label class="fl">已付金額 (NT$)（參考用）</label><input class="fc" type="number" id="f_paid" value="${d.paid_amount||''}" min="0" placeholder="選填"></div>
+      </div>
+      <div class="chk-row">
+        <input type="checkbox" id="f_include" ${d.include_in_assets!==false?'checked':''}>
+        <label for="f_include">計入資產淨值計算（取消勾選則此筆不列入總資產）</label>
+      </div>
+      ${btn}`;
+
+    case 'crypto': return `
+      <div class="form-row">
+        <div class="fg"><label class="fl">交易所／錢包名稱 *</label><input class="fc" id="f_platform" value="${esc(d.platform||'')}" placeholder="如 幣安、MAX、冷錢包"></div>
+        <div class="fg"><label class="fl">備註（可填幣種）</label><input class="fc" id="f_note" value="${esc(d.note||'')}" placeholder="如 BTC、ETH…"></div>
+      </div>
+      ${ccySel('f_currency')}
+      <div class="fg"><label class="fl">總市值 *</label><input class="fc" type="number" id="f_value" value="${d.value||''}" min="0" step="any" placeholder="所有幣種合計市值"></div>
+      ${btn}`;
+
+    case 'taxes':{
+      const selfAmt=d.self_amount!=null?d.self_amount:(d.amount||'');
+      const spouseAmt=d.spouse_amount!=null?d.spouse_amount:'';
+      return `
+      <div class="form-row">
+        <div class="fg"><label class="fl">稅款名稱 *</label>
+          <input class="fc" list="taxList" id="f_name" value="${esc(d.name||'')}" placeholder="如 綜合所得稅">
+          <datalist id="taxList">${TAX_TYPES.map(t=>`<option value="${t}">`).join('')}</datalist>
+        </div>
+        <div class="fg"><label class="fl">類型</label><select class="fc" id="f_tax_type">${TAX_TYPES.map(t=>`<option${t===(d.tax_type||'其他')?' selected':''}>${t}</option>`).join('')}</select></div>
+      </div>
+      <div style="background:#f8f9ff;border-radius:8px;padding:12px 14px;margin-bottom:12px">
+        <div style="font-size:.78rem;font-weight:700;color:#555;margin-bottom:8px">本人</div>
+        <div class="form-row" style="margin-bottom:0">
+          <div class="fg"><label class="fl">稅額 (NT$) *</label><input class="fc" type="number" id="f_self_amount" value="${selfAmt}" min="0" oninput="updateTaxTotal()"></div>
+          <div class="fg"><label class="fl">適用稅率 (%)</label><input class="fc" type="number" id="f_self_rate" value="${esc(d.self_rate||d.tax_rate||'')}" min="0" max="100" step="0.1" placeholder="如 30"></div>
+        </div>
+      </div>
+      <div class="chk-row" style="padding-top:0;margin-bottom:10px">
+        <input type="checkbox" id="f_is_joint" ${d.is_joint?'checked':''} onchange="updateTaxTotal()">
+        <label for="f_is_joint">夫妻合報（加入配偶稅額）</label>
+      </div>
+      <div id="spouseBlock" style="display:${d.is_joint?'block':'none'};background:#fff5f5;border-radius:8px;padding:12px 14px;margin-bottom:12px">
+        <div style="font-size:.78rem;font-weight:700;color:#555;margin-bottom:8px">配偶</div>
+        <div class="form-row" style="margin-bottom:0">
+          <div class="fg"><label class="fl">稅額 (NT$)</label><input class="fc" type="number" id="f_spouse_amount" value="${spouseAmt}" min="0" oninput="updateTaxTotal()"></div>
+          <div class="fg"><label class="fl">適用稅率 (%)</label><input class="fc" type="number" id="f_spouse_rate" value="${esc(d.spouse_rate||'')}" min="0" max="100" step="0.1" placeholder="如 20"></div>
+        </div>
+      </div>
+      <div id="taxTotalDisp" style="display:none;background:#e8f5e9;border-radius:6px;padding:8px 12px;margin-bottom:12px;font-size:.85rem;font-weight:700;color:#2e7d32"></div>
+      <div class="fg"><label class="fl">繳納日期</label><input class="fc" type="date" id="f_date" value="${d.paid_date||''}"></div>
+      <div class="fg"><label class="fl">備註</label><input class="fc" id="f_note" value="${esc(d.note||'')}"></div>
+      ${btn}`;
+    }
+  }
+}
+
+// ── CREDIT CARD FORM ──
+function formHTMLCredit(d){
+  d=d||{};
+  return `
+    <div class="form-row">
+      <div class="fg"><label class="fl">卡名 *</label><input class="fc" id="f_name" value="${esc(d.name||'')}" placeholder="如 富邦J卡、台新玫瑰卡"></div>
+      <div class="fg"><label class="fl">發卡銀行</label>
+        <input class="fc" list="creditBankList" id="f_bank" value="${esc(d.bank||'')}" placeholder="選擇或輸入">
+        <datalist id="creditBankList">${CREDIT_BANKS.map(b=>`<option value="${b}">`).join('')}</datalist>
+      </div>
+    </div>
+    <div class="fg"><label class="fl">未結清帳款餘額 (NT$) *</label><input class="fc" type="number" id="f_amount" value="${d.amount||''}" min="0" placeholder="目前尚未還款的帳款金額"></div>
+    <div class="fg"><label class="fl">備註</label><input class="fc" id="f_note" value="${esc(d.note||'')}" placeholder="如 12月帳單、分期餘額…"></div>
+    <div class="form-actions">
+      <button class="btn" style="background:#f0f0f0;color:#333" onclick="closeModal()">取消</button>
+      <button class="btn btn-primary" onclick="saveForm()">儲存</button>
+    </div>`;
+}
+
+// ── CREDIT CARDS RENDER ──
+function renderCreditCards(){
+  const snap=getSnap(curYear), items=snap.creditcards||[];
+  const total=calcCreditTotal(snap);
+  document.getElementById('tot-creditcards').textContent=fTWD(total);
+  document.getElementById('list-creditcards').innerHTML=items.length
+    ?items.map(c=>renderCreditCard(c)).join('')
+    :`<div class="empty"><div class="empty-icon">&#128179;</div><p>尚無資料，點選右上角新增</p></div>`;
+}
+
+function renderCreditCard(c){
+  return `<div class="asset-item">
+    <div class="asset-info">
+      <div class="asset-name">${esc(c.name)} <span class="badge bp">${esc(c.bank||'')}</span></div>
+      <div class="asset-detail">${c.note?esc(c.note):'–'}</div>
+    </div>
+    <div class="asset-val"><div class="asset-amount" style="color:#6a1b9a">${fTWD(+c.amount)}</div></div>
+    <div class="asset-actions">
+      <button class="btn btn-primary btn-sm" onclick="openEditCredit('${c.id}')">編輯</button>
+      <button class="btn btn-danger btn-sm" onclick="delCredit('${c.id}')">刪除</button>
+    </div>
+  </div>`;
+}
+
+function openEditCredit(id){
+  const snap=getSnap(curYear), item=snap.creditcards.find(x=>x.id===id); if(!item)return;
+  editCat='creditcards'; editId=id;
+  document.getElementById('modalTitle').textContent='編輯信用卡未結清帳款';
+  document.getElementById('modalBody').innerHTML=formHTMLCredit(item);
+  document.getElementById('overlay').classList.add('open');
+}
+
+function delCredit(id){
+  if(!confirm('確定刪除？'))return;
+  const snap=getSnap(curYear); snap.creditcards=snap.creditcards.filter(x=>x.id!==id);
+  save(); renderCreditCards(); showToast('已刪除');
+}
+
+// ── DEBTS RENDER ──
+function renderDebts(){
+  const snap=getSnap(curYear), items=snap.debts||[];
+  const total=calcDebtTotal(snap);
+  document.getElementById('tot-debts').textContent=total>0?fTWD(total):'–';
+  document.getElementById('list-debts').innerHTML=items.length
+    ?`<div class="tbl-wrap"><table>
+        <thead><tr><th>名稱</th><th>類型</th><th class="tr">剩餘金額</th><th class="tr">利率</th><th class="tr">每月還款</th><th>備註</th><th></th></tr></thead>
+        <tbody>${items.map(d=>renderDebtItem(d)).join('')}</tbody>
+      </table></div>`
+    :`<div class="empty"><div class="empty-icon">&#128201;</div><p>尚無負債資料，點選右上角新增</p></div>`;
+}
+
+function renderDebtItem(d){
+  const BADGE={信貸:'br',房貸:'bo',車貸:'bb',學貸:'bp',其他:'bg'};
+  return `<tr>
+    <td><strong>${esc(d.name)}</strong>${d.start_date?`<div style="font-size:.75rem;color:#aaa">${d.start_date} 起</div>`:''}</td>
+    <td><span class="badge ${BADGE[d.debt_type]||'bg'}">${esc(d.debt_type||'其他')}</span></td>
+    <td class="tr" style="color:#c62828;font-weight:800">${fTWD(+d.amount)}</td>
+    <td class="tr" style="color:#888">${d.interest_rate?d.interest_rate+'%':'–'}</td>
+    <td class="tr" style="color:#555">${d.monthly_payment?fTWD(+d.monthly_payment):'–'}</td>
+    <td style="color:#666;font-size:.82rem">${d.note?esc(d.note):'–'}</td>
+    <td><div class="asset-actions">
+      <button class="btn btn-primary btn-sm" onclick="openEditDebt('${d.id}')">編輯</button>
+      <button class="btn btn-danger btn-sm" onclick="delDebt('${d.id}')">刪除</button>
+    </div></td>
+  </tr>`;
+}
+
+function openEditDebt(id){
+  const snap=getSnap(curYear), item=snap.debts.find(x=>x.id===id); if(!item)return;
+  editCat='debts'; editId=id;
+  document.getElementById('modalTitle').textContent='編輯負債';
+  document.getElementById('modalBody').innerHTML=formHTMLDebt(item);
+  document.getElementById('overlay').classList.add('open');
+}
+
+function delDebt(id){
+  if(!confirm('確定刪除？'))return;
+  const snap=getSnap(curYear); snap.debts=snap.debts.filter(x=>x.id!==id);
+  save(); renderDebts(); showToast('已刪除');
+}
+
+function formHTMLDebt(d){
+  d=d||{};
+  return `
+    <div class="form-row">
+      <div class="fg"><label class="fl">名稱 *</label><input class="fc" id="f_name" value="${esc(d.name||'')}" placeholder="如 台新信貸、台灣銀行房貸"></div>
+      <div class="fg"><label class="fl">負債類型</label><select class="fc" id="f_debt_type">${DEBT_TYPES.map(t=>`<option${t===(d.debt_type||'信貸')?' selected':''}>${t}</option>`).join('')}</select></div>
+    </div>
+    <div class="form-row">
+      <div class="fg"><label class="fl">剩餘金額 (NT$) *</label><input class="fc" type="number" id="f_amount" value="${d.amount||''}" min="0" placeholder="目前未還清餘額"></div>
+      <div class="fg"><label class="fl">利率 (%)</label><input class="fc" type="number" id="f_interest_rate" value="${d.interest_rate||''}" min="0" step="0.01" placeholder="如 2.5"></div>
+    </div>
+    <div class="form-row">
+      <div class="fg"><label class="fl">每月還款 (NT$)</label><input class="fc" type="number" id="f_monthly_payment" value="${d.monthly_payment||''}" min="0" placeholder="每月還款金額"></div>
+      <div class="fg"><label class="fl">借款起始月份</label><input class="fc" type="month" id="f_start_date" value="${d.start_date||''}"></div>
+    </div>
+    <div class="fg"><label class="fl">備註</label><input class="fc" id="f_note" value="${esc(d.note||'')}" placeholder="銀行名稱、說明等"></div>
+    <div class="form-actions">
+      <button class="btn" style="background:#f0f0f0;color:#333" onclick="closeModal()">取消</button>
+      <button class="btn btn-primary" onclick="saveForm()">儲存</button>
+    </div>`;
+}
+
+// ── EXPENSES RENDER ──
+function renderExpenses(){
+  const snap=getSnap(curYear), items=snap.expenses||[];
+  const total=calcExpenseTotal(snap);
+  document.getElementById('tot-expenses').textContent=fTWD(total);
+  document.getElementById('list-expenses').innerHTML=items.length
+    ?`<div class="tbl-wrap"><table>
+        <thead><tr><th>名稱</th><th>類型</th><th class="tr">金額</th><th>日期</th><th>備註</th><th></th></tr></thead>
+        <tbody>${items.map(e=>renderExpenseItem(e)).join('')}</tbody>
+      </table></div>`
+    :`<div class="empty"><div class="empty-icon">&#128176;</div><p>尚無資料，點選右上角新增</p></div>`;
+}
+
+function renderExpenseItem(e){
+  return `<tr>
+    <td><strong>${esc(e.name)}</strong></td>
+    <td><span class="badge bo">${esc(e.expense_type||'其他')}</span></td>
+    <td class="tr" style="color:#e65100;font-weight:800">${fTWD(+e.amount)}</td>
+    <td style="white-space:nowrap;color:#888;font-size:.82rem">${e.date||'–'}</td>
+    <td style="color:#666;font-size:.82rem">${e.note?esc(e.note):'–'}</td>
+    <td><div class="asset-actions">
+      <button class="btn btn-primary btn-sm" onclick="openEditExpense('${e.id}')">編輯</button>
+      <button class="btn btn-danger btn-sm" onclick="delExpense('${e.id}')">刪除</button>
+    </div></td>
+  </tr>`;
+}
+
+function openEditExpense(id){
+  const snap=getSnap(curYear), item=snap.expenses.find(x=>x.id===id); if(!item)return;
+  editCat='expenses'; editId=id;
+  document.getElementById('modalTitle').textContent='編輯花費／借款';
+  document.getElementById('modalBody').innerHTML=formHTMLExpense(item);
+  document.getElementById('overlay').classList.add('open');
+}
+
+function delExpense(id){
+  if(!confirm('確定刪除？'))return;
+  const snap=getSnap(curYear); snap.expenses=snap.expenses.filter(x=>x.id!==id);
+  save(); renderExpenses(); showToast('已刪除');
+}
+
+function formHTMLExpense(d){
+  d=d||{};
+  return `
+    <div class="form-row">
+      <div class="fg"><label class="fl">名稱 *</label><input class="fc" id="f_name" value="${esc(d.name||'')}" placeholder="如 買車、借給朋友"></div>
+      <div class="fg"><label class="fl">類型</label><select class="fc" id="f_expense_type">${EXPENSE_TYPES.map(t=>`<option${t===(d.expense_type||'大額消費')?' selected':''}>${t}</option>`).join('')}</select></div>
+    </div>
+    <div class="form-row">
+      <div class="fg"><label class="fl">金額 (NT$) *</label><input class="fc" type="number" id="f_amount" value="${d.amount||''}" min="0" placeholder="台幣金額"></div>
+      <div class="fg"><label class="fl">日期</label><input class="fc" type="month" id="f_date" value="${d.date||''}"></div>
+    </div>
+    <div class="fg"><label class="fl">備註</label><input class="fc" id="f_note" value="${esc(d.note||'')}" placeholder="說明用途、對象等"></div>
+    <div class="form-actions">
+      <button class="btn" style="background:#f0f0f0;color:#333" onclick="closeModal()">取消</button>
+      <button class="btn btn-primary" onclick="saveForm()">儲存</button>
+    </div>`;
+}
+
+// ── EXPORT / IMPORT ──
+function exportData(){
+  const blob=new Blob([JSON.stringify(db,null,2)],{type:'application/json'});
+  const url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download=`wealth_tracker_${new Date().toISOString().slice(0,10)}.json`;a.click();
+  URL.revokeObjectURL(url);showToast('已匯出 JSON 檔案');
+}
+
+function importData(e){
+  const file=e.target.files[0];if(!file)return;
+  const reader=new FileReader();
+  reader.onload=ev=>{
+    try{
+      const parsed=JSON.parse(ev.target.result);
+      if(!parsed.snapshots&&!parsed.people) throw new Error('格式錯誤');
+      if(!confirm('匯入將覆蓋現有資料，確定繼續？'))return;
+      db=parsed;
+      if(db.snapshots&&!db.people){const id=genId();db={people:[{id,name:'我',snapshots:db.snapshots}],activePerson:id};}
+      save();init();showToast('匯入成功');
+    }catch(err){showToast('匯入失敗：'+err.message);}
+  };
+  reader.readAsText(file);e.target.value='';
+}
+
+// ── TOAST ──
+let toastTimer;
+function showToast(msg){ const el=document.getElementById('toast');el.textContent=msg;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2500); }
+
+init();
+if('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js');
+</script>
+</body>
+</html>
